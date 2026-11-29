@@ -19,9 +19,9 @@
     "start": "node --experimental-strip-types --no-warnings=ExperimentalWarning src/main.ts"
   },
   "devDependencies": {
-    "@trpc/client": "^11.22.1",
-    "@trpc/server": "^11.22.1",
+    "@trpc/client": "^11.31.4",
+    "@trpc/server": "^11.31.4",
     "esbuild": "^0.28.2",
-    "superjson": "^2.2.1"
+    "superjson": "^2.2.7"
   }
 }

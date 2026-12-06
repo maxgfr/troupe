@@ -78,8 +78,8 @@ importers:
         specifier: 0.18.14
         version: 0.18.14
       llm-connect:
-        specifier: ^2.10.0
-        version: 2.10.0(@ai-sdk/elevenlabs@3.0.80(zod@4.6.7))(@ai-sdk/fal@3.0.76(zod@4.6.7))(@ai-sdk/gateway@4.0.136(zod@4.6.7))(@ai-sdk/google@4.0.112(zod@4.6.7))(@ai-sdk/openai@4.0.109(zod@4.6.7))(@ai-sdk/replicate@3.0.76(zod@4.6.7))(@ai-sdk/xai@5.0.39(zod@4.6.7))(@huggingface/transformers@3.8.1(@types/node@20.19.43))(ai@7.0.163(zod@4.6.7))(react@19.3.1)
+        specifier: ^3.0.5
+        version: 3.0.5(@ai-sdk/elevenlabs@3.0.80(zod@4.6.7))(@ai-sdk/fal@3.0.76(zod@4.6.7))(@ai-sdk/gateway@4.0.136(zod@4.6.7))(@ai-sdk/google@4.0.112(zod@4.6.7))(@ai-sdk/openai@4.0.109(zod@4.6.7))(@ai-sdk/replicate@3.0.76(zod@4.6.7))(@ai-sdk/xai@5.0.39(zod@4.6.7))(@huggingface/transformers@3.8.1(@types/node@20.19.43))(ai@7.0.163(zod@4.6.7))(react@19.3.1)
       llm-models:
         specifier: ^1.16.0
         version: 1.16.0
@@ -89,6 +89,9 @@ importers:
       postgres:
         specifier: ^4.0.0
         version: 4.0.0
+      pqbox:
+        specifier: ^1.2.1
+        version: 1.2.1
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -1974,6 +1977,10 @@ packages:
     resolution: {integrity: sha512-z67u4ZhzCL/Tydu1lJARtEZYWbWaN7oYLHbsuzocr6y4N6WZAagG3RQ4FW61V1/0+jImpj293XfrcYnd1qxtPg==}
     engines: {node: '>=22.12.0'}
 
+  commander@15.1.0:
+    resolution: {integrity: sha512-cgnQ88TRrWcC7pVq46RzJVRMktu3W2RcbnoidnfBsl1bmDCBwJS/udcIZpKoCrbAYYaCqsz1yZCVIgbIaU3ddQ==}
+    engines: {node: '>=22.12.0'}
+
   content-disposition@2.0.1:
     resolution: {integrity: sha512-e+H0ZXHSWYrENhQzw1LPuP4oF5MzVKmDU6d3hxlvaPEYLLg62MxtQNPRx4SYSuYJSBUgnQIG4HIN2tEtNv7Dog==}
     engines: {node: '>=18'}
@@ -2716,8 +2723,8 @@ packages:
       canvas:
         optional: true
 
-  llm-connect@2.10.0:
-    resolution: {integrity: sha512-OP5XjSRnh4jI4DpColjleP4asJULIS51V8gNzBxVze8PgmWaxC2mahRVyZzvpsVNNaqH6ucxVYJfzp6Yq0OaBQ==}
+  llm-connect@3.0.5:
+    resolution: {integrity: sha512-y9zeH/peuyXeK5YjUFSqNasZ7/8fsay/qwJj9NlvfbhmdTxpbsYRUl7hNIdPgScTGb1e4oGVrbDXWfIc/GIFzw==}
     peerDependencies:
       '@ai-sdk/anthropic': ^4.0.0
       '@ai-sdk/elevenlabs': ^3.0.0
@@ -2733,6 +2740,7 @@ packages:
       ai: ^7.0.0
       onnxruntime-web: '>=1.22.0'
       react: '>=18'
+      webslm: '>=0.1.0 <1.0.0'
     peerDependenciesMeta:
       '@ai-sdk/anthropic':
         optional: true
@@ -2762,9 +2770,16 @@ packages:
         optional: true
       react:
         optional: true
+      webslm:
+        optional: true
 
   llm-models@1.16.0:
     resolution: {integrity: sha512-v5ffSdpKwMXN1w8/xV5cmayEPzzHXuMEW7rf9bIu9Yy9kgkxDgiK4Ld1OEsnnw0fGF3a6ymL7GEz0odglkIdAg==}
+    engines: {node: '>=22.12.0'}
+    hasBin: true
+
+  llm-models@1.16.5:
+    resolution: {integrity: sha512-Qf5jz5zhEZveSTY7ydh5ijVo7ULeZYa2bEcaIul2YRNo29eGFAPNUBVejxbYAShPkiZnHGgFchdz18DNK+wqNg==}
     engines: {node: '>=22.12.0'}
     hasBin: true
 
@@ -2959,6 +2974,10 @@ packages:
 
   postgres@4.0.0:
     resolution: {integrity: sha512-kBh8qXtcvvIAc00DftQyOxz7M/3Zxww1tRMXZPLzipNXXl5PIzHml+9zB3Mrge2U8ldc0WF1ZdLp1iYQi7Kh3A==}
+    engines: {node: '>=20'}
+
+  pqbox@1.2.1:
+    resolution: {integrity: sha512-QoFtmDOL+aheeJvzvRQk8GGzrSyb2tYGH7xFvJLn+dBHYLT1z8cwAHsPKs+FHSNfb19TxTCDJl1tVFUAEdheMg==}
     engines: {node: '>=20'}
 
   pretty-format@27.5.1:
@@ -4853,6 +4872,8 @@ snapshots:
 
   commander@15.0.0: {}
 
+  commander@15.1.0: {}
+
   content-disposition@2.0.1: {}
 
   content-type@1.0.5: {}
@@ -5510,9 +5531,10 @@ snapshots:
       htmlparser2: 10.1.0
       uhyphen: 0.2.0
 
-  llm-connect@2.10.0(@ai-sdk/elevenlabs@3.0.80(zod@4.6.7))(@ai-sdk/fal@3.0.76(zod@4.6.7))(@ai-sdk/gateway@4.0.136(zod@4.6.7))(@ai-sdk/google@4.0.112(zod@4.6.7))(@ai-sdk/openai@4.0.109(zod@4.6.7))(@ai-sdk/replicate@3.0.76(zod@4.6.7))(@ai-sdk/xai@5.0.39(zod@4.6.7))(@huggingface/transformers@3.8.1(@types/node@20.19.43))(ai@7.0.163(zod@4.6.7))(react@19.3.1):
+  llm-connect@3.0.5(@ai-sdk/elevenlabs@3.0.80(zod@4.6.7))(@ai-sdk/fal@3.0.76(zod@4.6.7))(@ai-sdk/gateway@4.0.136(zod@4.6.7))(@ai-sdk/google@4.0.112(zod@4.6.7))(@ai-sdk/openai@4.0.109(zod@4.6.7))(@ai-sdk/replicate@3.0.76(zod@4.6.7))(@ai-sdk/xai@5.0.39(zod@4.6.7))(@huggingface/transformers@3.8.1(@types/node@20.19.43))(ai@7.0.163(zod@4.6.7))(react@19.3.1):
     dependencies:
-      llm-models: 1.16.0
+      llm-models: 1.16.5
+      pqbox: 1.2.1
     optionalDependencies:
       '@ai-sdk/elevenlabs': 3.0.80(zod@4.6.7)
       '@ai-sdk/fal': 3.0.76(zod@4.6.7)
@@ -5532,6 +5554,15 @@ snapshots:
     dependencies:
       '@modelcontextprotocol/sdk': 1.32.2(zod@4.6.7)
       commander: 15.0.0
+      zod: 4.6.7
+    transitivePeerDependencies:
+      - '@cfworker/json-schema'
+      - supports-color
+
+  llm-models@1.16.5:
+    dependencies:
+      '@modelcontextprotocol/sdk': 1.32.2(zod@4.6.7)
+      commander: 15.1.0
       zod: 4.6.7
     transitivePeerDependencies:
       - '@cfworker/json-schema'
@@ -5700,6 +5731,8 @@ snapshots:
       source-map-js: 1.2.2
 
   postgres@4.0.0: {}
+
+  pqbox@1.2.1: {}
 
   pretty-format@27.5.1:
     dependencies:

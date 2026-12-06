@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "~/server/db/types";
 import { providerSettings } from "./schema";
@@ -83,7 +83,25 @@ export async function readCredentials(
         continue;
       }
       try {
-        out[id] = { source: "saved", key: await box.open(row.apiKeyCiphertext, aad(id)) };
+        const key = await box.open(row.apiKeyCiphertext, aad(id));
+        out[id] = { source: "saved", key };
+        if (/^(?:v1|w1):/.test(row.apiKeyCiphertext)) {
+          // Preserve the previous record unless the authenticated upgrade commits.
+          // A conditional update also prevents a concurrent new credential from being overwritten.
+          try {
+            await db
+              .update(providerSettings)
+              .set({
+                apiKeyCiphertext: await box.seal(key, aad(id)),
+                keyFingerprint: box.fingerprint,
+              })
+              .where(
+                and(eq(providerSettings.provider, id), eq(providerSettings.apiKeyCiphertext, row.apiKeyCiphertext)),
+              );
+          } catch {
+            /* old key remains usable; retry next time */
+          }
+        }
       } catch (error) {
         if (!(error instanceof SecretUnavailableError)) throw error;
         out[id] = { source: "undecryptable" };

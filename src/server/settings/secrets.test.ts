@@ -1,3 +1,4 @@
+import { createCipheriv } from "node:crypto";
 import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -16,6 +17,20 @@ describe("secret box", () => {
     const sealed = box.seal("sk-live-123", "provider:google");
     expect(sealed).not.toContain("sk-live-123");
     expect(box.open(sealed, "provider:google")).toBe("sk-live-123");
+  });
+
+  it("opens an existing v1 credential and writes only v2 from now on", () => {
+    const key = Buffer.alloc(32, 7);
+    const iv = Buffer.alloc(12, 3);
+    const cipher = createCipheriv("aes-256-gcm", key, iv);
+    cipher.setAAD(Buffer.from("provider:google"));
+    const oldBody = Buffer.concat([cipher.update("historical-dummy", "utf8"), cipher.final()]);
+    const prior = "v1:" + Buffer.concat([iv, cipher.getAuthTag(), oldBody]).toString("base64");
+    const box = createSecretBox(key);
+    expect(box.open(prior, "provider:google")).toBe("historical-dummy");
+    const current = box.seal(box.open(prior, "provider:google"), "provider:google");
+    expect(current.startsWith("v2:")).toBe(true);
+    expect(box.open(current, "provider:google")).toBe("historical-dummy");
   });
 
   it("refuses a ciphertext moved to another row (AAD mismatch)", () => {

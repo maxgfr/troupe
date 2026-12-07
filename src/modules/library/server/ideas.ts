@@ -11,7 +11,7 @@ import {
   completeItems,
   ideasSchema,
   readIdeas,
-  shortenIdea,
+  fitIdeaToClip,
   type IdeaKind,
   type IdeaSource,
   type WrittenIdea,
@@ -193,7 +193,7 @@ export async function generateIdeas(
   // every idea runs well past it, ask once more with the budget spelled out,
   // then list the ideas that fit first. When the time limit ends that ask,
   // the ideas already written are kept.
-  const fits = (idea: WrittenIdea) => countWords(idea.lines) <= Math.ceil(budget * 1.25);
+  const fits = (idea: WrittenIdea) => countWords(idea.lines) <= budget;
   if (ideas.length > 0 && !ideas.some(fits)) {
     try {
       const shorter = await ask(
@@ -216,9 +216,9 @@ export async function generateIdeas(
     }
   }
   // Still none at the clip's length (a small model often cannot count its
-  // words): each idea keeps its hook and call to action and loses body lines
-  // until it fits.
-  if (ideas.length > 0 && !ideas.some(fits)) ideas = ideas.map((idea) => shortenIdea(idea, budget) ?? idea);
+  // words): keep complete passages from its own script, using its short hook
+  // when even the hook and call to action alone run over the budget.
+  if (ideas.length > 0 && !ideas.some(fits)) ideas = ideas.map((idea) => fitIdeaToClip(idea, budget) ?? idea);
   ideas = [...ideas.filter(fits), ...ideas.filter((idea) => !fits(idea))];
   if (ideas.length === 0) {
     // The answer stays in the log (the server's, or the browser's console).

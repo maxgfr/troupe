@@ -450,3 +450,41 @@ export function shortenIdea(idea: WrittenIdea, words: number): WrittenIdea | nul
   }
   return { ...idea, lines };
 }
+
+// A small writer can produce a hook or call to action longer than the entire
+// clip, even after a correction. Keep a complete spoken passage (or the
+// writer's own short hook), never cut a sentence in the middle or invent text.
+// If no coherent passage fits, leave the original available for manual editing.
+export function fitIdeaToClip(idea: WrittenIdea, words: number): WrittenIdea | null {
+  const shortened = shortenIdea(idea, words);
+  if (shortened) return shortened;
+  const first = idea.lines[0];
+  if (!first) return null;
+  const sentences = (text: string) =>
+    text
+      .split(/(?<=[.!?。！？])\s+/u)
+      .map((part) => part.trim())
+      .filter(Boolean);
+  const fits = (text: string, budget: number) => text.length > 0 && countWords([{ text }]) <= budget;
+  const hook = [first.text, idea.hook, ...sentences(first.text), ...sentences(idea.hook)].find((text) =>
+    fits(text, words),
+  );
+  if (!hook) return null;
+  const lines: DraftLine[] = [{ ...first, role: "hook", text: hook }];
+  // Reserve the model's original ending first if a complete sentence fits;
+  // then insert as many of its original body lines as the remaining budget allows.
+  const ending = idea.lines.at(-1);
+  let cta: DraftLine | null = null;
+  if (ending && ending !== first && ending.role === "cta") {
+    const text = [ending.text, ...sentences(ending.text)].find((part) => fits(part, words - countWords(lines)));
+    if (text) cta = { ...ending, text };
+  }
+  for (const line of idea.lines.filter((line) => line.role === "body")) {
+    const text = [line.text, ...sentences(line.text)].find((part) =>
+      fits(part, words - countWords(lines) - (cta ? countWords([cta]) : 0)),
+    );
+    if (text) lines.push({ ...line, text });
+  }
+  if (cta) lines.push(cta);
+  return { ...idea, hook, lines };
+}

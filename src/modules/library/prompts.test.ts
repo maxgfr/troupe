@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { cleanTags, completeItems, readChatAnswer, readIdeas, readInsights, shortenIdea } from "./prompts";
+import {
+  cleanTags,
+  completeItems,
+  readChatAnswer,
+  readIdeas,
+  readInsights,
+  shortenIdea,
+  fitIdeaToClip,
+} from "./prompts";
 
 describe("readInsights", () => {
   const answer = (starts: (number | null)[]) => ({
@@ -124,5 +132,38 @@ describe("shortenIdea", () => {
 
   it("gives up when the hook and the call to action alone are too long", () => {
     expect(shortenIdea(idea, 9)).toBeNull();
+  });
+});
+
+describe("fitIdeaToClip", () => {
+  it("uses the writer's short hook and complete sentences when both ends are too long", () => {
+    const idea = {
+      title: "Cold brew",
+      hook: "Try this cold brew trick.",
+      lines: [
+        {
+          role: "hook" as const,
+          emotion: "neutral" as const,
+          text: "If you have ever been wondering whether you might be able to improve your coffee before the summer arrives, I have several important ideas to explain.",
+        },
+        {
+          role: "body" as const,
+          emotion: "neutral" as const,
+          text: "Use cold water. Keep it in the fridge overnight.",
+        },
+        {
+          role: "cta" as const,
+          emotion: "neutral" as const,
+          text: "Give it a try. Then tell your friends and everybody else all of the many different ways it has improved your life and changed your routine.",
+        },
+      ],
+    };
+    const fitted = fitIdeaToClip(idea, 15)!;
+    expect(fitted.lines[0]?.text).toBe(idea.hook);
+    expect(fitted.lines.at(-1)?.text).toBe("Give it a try.");
+    expect(fitted.lines.map((line) => line.text.split(/\s+/).length).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(
+      15,
+    );
+    expect(idea.lines[0]?.text).not.toBe(fitted.lines[0]?.text);
   });
 });

@@ -13,9 +13,9 @@
     "setup:whisper": "uv sync --project whisper && uv run --project whisper python whisper/transcribe.py --download --model ${WHISPER_MODEL:-base}"
   },
   "dependencies": {
-    "@fontsource/geist-sans": "^5.3.0",
+    "@fontsource/geist-sans": "^5.3.1",
     "@huggingface/transformers": "3.8.1",
-    "@napi-rs/canvas": "^1.1.0",
+    "@napi-rs/canvas": "^1.2.1",
     "kokoro-js": "^1.2.1",
     "tsx": "^4.23.15"
   }

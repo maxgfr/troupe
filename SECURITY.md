@@ -20,8 +20,8 @@ branches to patch.
   (answers only `{ ok }`) and `/api/jobs/reconcile` (requires its own
   `RECONCILE_SECRET`, and refuses every call when that is unset).
 - **Credentials.** Provider keys (Google, fal.ai, Anthropic) and local model
-  tokens are encrypted with AES-256-GCM, bound to their database row, under
-  `TROUPE_SECRET` or a key file in the data volume. They are never sent to the
+  tokens are encrypted with XChaCha20-Poly1305 ([CRYPTO.md](CRYPTO.md)), bound
+  to their database row, under `TROUPE_SECRET` or a key file in the data volume. They are never sent to the
   browser.
 - **Outbound requests.** Cloud keys only go to their provider's API hosts.
   Local model URLs, the chat's Ollama address and the transcribing renderer
@@ -41,9 +41,12 @@ branches to patch.
   password, access code and encryption key are generated on first start,
   never baked into an image.
 - **The browser edition** has no server of its own: projects and renders
-  stay in the visitor's browser, and it never asks for an API key. It sends
-  nothing to Troupe; it downloads models from Hugging Face and the chat's
-  WebGPU library from GitHub.
+  stay in the visitor's browser. An OpenRouter key is optional: it is sealed
+  in this browser and sent to OpenRouter only. The key that seals it sits in the
+  same browser, so it does not stop a script running on `maxgfr.github.io`,
+  which other sites share, nor someone who copies the browser profile. The
+  edition sends nothing to Troupe; it downloads models from Hugging Face and
+  the chat's WebGPU library from GitHub.
 
 ## What you are responsible for
 

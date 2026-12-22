@@ -137,7 +137,7 @@ video's look and the browser edition's build included).
 | `TROUPE_WEB_PORT` | `3101` | The browser edition's port on the host. |
 | `TROUPE_WEB_BASE` | `/troupe/` | The path the browser edition is served under (`/` for the root). Written into its files: rebuild with `docker compose up -d --build web` after changing it. |
 | `TROUPE_ACCESS_CODE` | generated | The code that opens the studio, at least 12 characters. If empty, one is generated, printed in the logs and saved as `access-code` in the data volume. Changing it signs every browser out. After five wrong codes an address waits 15 minutes. |
-| `TROUPE_SECRET` | generated | Encrypts saved API keys and local model tokens (AES-256-GCM). If empty, a random key is saved as `secret.key` in the data volume. **Back it up**: without it saved keys cannot be read and must be entered again. |
+| `TROUPE_SECRET` | generated | Encrypts saved API keys and local model tokens (XChaCha20-Poly1305). If empty, a random key is saved as `secret.key` in the data volume. **Back it up**: without it saved keys cannot be read and must be entered again. |
 | `POSTGRES_PASSWORD` | generated | The database password. If empty, `db` generates one on first start and keeps it in the `troupe-secrets` volume, where `app` reads it. Set it only to keep a database created with a password of your own (hex characters, so it fits in a URL). |
 | `DATABASE_URL` | built for `db` | Another PostgreSQL server; the `db` service then sits idle. |
 | `GOOGLE_GENAI_API_KEY` (or `GEMINI_API_KEY`), `FAL_KEY` | — | Optional provider keys. Keys saved in Settings take precedence; Settings → Provider accounts → Test checks each one for free. |

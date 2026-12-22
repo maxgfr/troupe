@@ -50,10 +50,10 @@ Add an OpenRouter key in Settings → Provider accounts. From then on the page
 calls OpenRouter itself (its API answers web pages: CORS), with nothing in
 between:
 
-- **The key** is sealed with AES-GCM through WebCrypto, under a key this
-  browser generates once and keeps in its own IndexedDB database
-  (`troupe-keys`) as a non-extractable `CryptoKey`. Only OpenRouter receives
-  it. A backup holds the sealed key only, which no other browser can open:
+- **The key** is sealed with XChaCha20-Poly1305 (pqbox), under a random key
+  this browser generates once and keeps in its own IndexedDB database
+  (`troupe-keys`). A script running on this origin, or a copy of the browser
+  profile, can read both. Only OpenRouter receives it. A backup holds the sealed key only, which no other browser can open:
   after an import, enter the key again. **Delete all local data** forgets both.
 - **Video models** are added from OpenRouter's live list (the Shots page's
   model catalog, or the assistant). A render runs at OpenRouter; the page

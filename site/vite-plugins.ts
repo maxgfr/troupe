@@ -291,7 +291,8 @@ const escapeHtml = (text: string) =>
 // becomes the cast, one <li> per actor. Pictures come from <base>actors/: the
 // thumbnails (front-160.webp, front-320.webp, made by
 // scripts/actors/thumbnails.sh) when the cast folder has them, the full front
-// picture otherwise. Other pages are left alone.
+// picture otherwise. Other pages are left alone. A build also gets robots.txt
+// and sitemap.xml, with the configured address.
 const THUMBS = [160, 320] as const;
 // The cast grid's tile width (site/src/landing/landing.css).
 const CAST_SIZES = "(min-width: 1240px) 106px, (min-width: 720px) 14vw, 30vw";
@@ -341,7 +342,28 @@ export function landingPage({
             : html,
       },
     },
+    {
+      name: "troupe:landing-search",
+      apply: "build",
+      generateBundle() {
+        for (const [fileName, source] of Object.entries(searchFiles(siteUrl)))
+          this.emitFile({ type: "asset", fileName, source });
+      },
+    },
   ];
+}
+
+// What a search engine reads first. The landing page is the only page of
+// text: the studio's own pages are empty until the visitor makes something.
+function searchFiles(siteUrl: string): Record<string, string> {
+  return {
+    "robots.txt": `User-agent: *\nAllow: /\n\nSitemap: ${siteUrl}sitemap.xml\n`,
+    "sitemap.xml": `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>${escapeHtml(siteUrl)}</loc></url>
+</urlset>
+`,
+  };
 }
 
 // The licenses ship with the site, at <base>licenses/: Troupe's, the

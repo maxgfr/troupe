@@ -19,12 +19,14 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-// The 'sha256-…' source of every inline script in a page.
+// The 'sha256-…' source of every inline script in a page. JSON-LD (what the
+// landing page tells search engines) is data that never runs: no hash.
 /** @param {string} html @returns {string[]} */
 export function inlineScriptHashes(html) {
   const hashes = [];
   for (const [, attributes = "", body = ""] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
     if (/\bsrc=/.test(attributes) || !body.trim()) continue;
+    if (attributes.trim() === 'type="application/ld+json"') continue;
     hashes.push(`'sha256-${createHash("sha256").update(body).digest("base64")}'`);
   }
   return hashes;

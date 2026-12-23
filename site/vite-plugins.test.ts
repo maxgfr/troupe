@@ -141,7 +141,7 @@ describe("license files and the page's Content-Security-Policy", () => {
 
   it("puts the policy after the charset, with the hash of each inline script and no frame-ancestors", async () => {
     const root = page(
-      '<!doctype html><html><head><title>t</title><meta charset="utf-8" /><script>window.x = 1;</script></head><body></body></html>',
+      '<!doctype html><html><head><title>t</title><meta charset="utf-8" /><script>window.x = 1;</script><script type="application/ld+json">{}</script></head><body></body></html>',
     );
     await build({
       root,
@@ -153,6 +153,7 @@ describe("license files and the page's Content-Security-Policy", () => {
     const html = readFileSync(join(root, "dist", "index.html"), "utf8");
     expect(html).toMatch(/<head>\s*<meta charset="utf-8" \/>\s*<meta http-equiv="Content-Security-Policy"/);
     const policy = /content="([^"]+)"/.exec(html)![1]!;
+    expect(policy.match(/'sha256-/g)).toHaveLength(1);
     expect(policy).toContain("'sha256-");
     expect(policy).toContain("script-src 'self' 'wasm-unsafe-eval' 'sha256-");
     expect(policy).not.toContain("frame-ancestors");
@@ -297,6 +298,8 @@ describe("landing page", () => {
     return {
       landing: readFileSync(join(outDir, "index.html"), "utf8"),
       app: readFileSync(join(outDir, "app", "index.html"), "utf8"),
+      robots: readFileSync(join(outDir, "robots.txt"), "utf8"),
+      sitemap: readFileSync(join(outDir, "sitemap.xml"), "utf8"),
     };
   }
 
@@ -309,6 +312,25 @@ describe("landing page", () => {
     expect(landing).toContain('href="https://git.example.org/me/troupe/blob/main/docs/SELF-HOSTING.md"');
     expect(landing).toContain('href="/troupe/app/"');
     expect(app).toContain("<title>%SITE_URL%</title>");
+  });
+
+  it("describes the site to search engines at the configured address", async () => {
+    const page = readFileSync(join(import.meta.dirname, "index.html"), "utf8");
+    const { landing, robots, sitemap } = await site(
+      page.replace(
+        /<link rel="(?:icon|preload)"[^>]*>|<script type="module"[^>]*><\/script>|<body>[\s\S]*<\/body>/g,
+        "",
+      ),
+    );
+    for (const tag of [/<title>/g, /name="description"/g, /rel="canonical"/g, /"og:title"/g])
+      expect(landing.match(tag)).toHaveLength(1);
+    const [json] = [...landing.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)].map((m) => m[1]!);
+    expect(JSON.parse(json!)).toMatchObject({
+      url: "https://example.org/troupe/",
+      sameAs: "https://git.example.org/me/troupe",
+    });
+    expect(robots).toContain("Sitemap: https://example.org/troupe/sitemap.xml\n");
+    expect(sitemap).toContain("<loc>https://example.org/troupe/</loc>");
   });
 
   it("lists the cast from the catalog, with the pictures the site serves", async () => {

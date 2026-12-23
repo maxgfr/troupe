@@ -288,6 +288,27 @@ test("Shots opens from the bar and a deep link, and says its models run on OpenR
   expect(errors).toEqual([]);
 });
 
+test("a phone's bar holds every section in one row, on the narrowest screens too", async ({ page }) => {
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 740 });
+    await page.goto(`${APP}/dashboard`);
+    const links = page.getByRole("navigation", { name: "Sections" }).getByRole("link");
+    await expect(links).toHaveCount(6);
+    const boxes = await links.evaluateAll((all) =>
+      all.map((link) => {
+        const { top, left, right } = link.getBoundingClientRect();
+        return { top, left, right, cut: link.scrollWidth > link.clientWidth };
+      }),
+    );
+    expect(new Set(boxes.map((box) => box.top)).size, `rows at ${width} px`).toBe(1);
+    for (const box of boxes) {
+      expect(box.left).toBeGreaterThanOrEqual(0);
+      expect(box.right).toBeLessThanOrEqual(width);
+      expect(box.cut).toBe(false);
+    }
+  }
+});
+
 test("an unknown app path shows the studio's not-found page", async ({ page }) => {
   await page.goto(`${APP}/no-such-page`);
   await expect(page.getByText("Nothing at this address")).toBeVisible();

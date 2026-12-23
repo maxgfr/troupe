@@ -59,6 +59,19 @@ describe("AppShell", () => {
     expect(screen.getByText("stage")).toBeDefined();
   });
 
+  it("gives every section its own column in the phones' bar, so none wraps to a second row", () => {
+    render(
+      <WorkspaceProvider>
+        <AppShell>
+          <p>x</p>
+        </AppShell>
+      </WorkspaceProvider>,
+    );
+    const bar = within(screen.getByRole("navigation", { name: "Sections" })).getByRole("list");
+    const columns = Number(/(?:^|\s)grid-cols-(\d+)(?:\s|$)/.exec(bar.className)?.[1]);
+    expect(columns).toBe(within(bar).getAllByRole("link").length);
+  });
+
   it("goes places from the keyboard, never while typing, and lists the shortcuts", () => {
     render(
       <WorkspaceProvider>

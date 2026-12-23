@@ -22,7 +22,7 @@ import { Button, ButtonLink, ErrorNote } from "./ui";
 import { Wordmark } from "./wordmark";
 import { useWorkspace } from "./workspace-context";
 
-// The studio's navigation (docs/PRODUCT-MAP.md): the five sections in the
+// The studio's navigation (docs/PRODUCT-MAP.md): the six sections in the
 // top bar, New project and Settings on its right. On phones the sections
 // move to a tab bar at the bottom, within reach of a thumb, and the top bar
 // keeps the wordmark, New project and Settings.
@@ -141,12 +141,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           )}
         </main>
 
-        {/* Phones: the sections, at the bottom of the screen. */}
+        {/* Phones: the sections in one row at the bottom of the screen, a column each. */}
         <nav
           aria-label="Sections"
           className="fixed inset-x-0 bottom-0 z-30 bg-bg/85 pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] shadow-[0_-1px_0_var(--troupe-color-line)] backdrop-blur-xl backdrop-saturate-150 sm:hidden"
         >
-          <ul className="mx-auto grid max-w-md grid-cols-5">
+          <ul className="mx-auto grid max-w-md grid-cols-6">
             {NAV.map((item) => {
               const active = isActive(pathname, item);
               return (

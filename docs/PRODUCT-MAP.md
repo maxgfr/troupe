@@ -22,7 +22,7 @@ the browser edition.
   Shots · Library · Actors · Compare**, then **New project** (outlined) and
   **Settings** on the right.
 - **Phones** (below 640 px): the top bar keeps the wordmark, New project and
-  Settings; the five sections move to a **bottom tab bar** with an icon and a
+  Settings; the six sections move to a **bottom tab bar** with an icon and a
   label each.
 - **Project tabs**: every project page carries the project header (actor,
   title, platform · format · language) and the tabs **Video · Script ·

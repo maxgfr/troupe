@@ -11,6 +11,10 @@ export type Pending = {
   tool: string;
   summary: string;
   estimatedCostUsd: number | null;
+  // What the summary was made from, sent back with Confirm as it came.
+  basis?: string;
+  // It is not what was confirmed a moment ago any more.
+  changed?: boolean;
   // Confirm was pressed and no answer has come back: it may have run.
   confirmed?: boolean;
 };

@@ -116,6 +116,51 @@ describe("assistant router", () => {
     expect((await caller().actors.list()).some((a) => a.name === "Nina")).toBe(false);
   });
 
+  it("renders the script that was approved, and asks again when it changed since", async () => {
+    vi.stubEnv("OPENROUTER_API_KEY", "or-test");
+    const launched = model.calls.length;
+    const ask = async (id: string) => {
+      scripted([{ content: null, tool_calls: [call(id, "launch_render", { projectId: fx.projectId })] }]);
+      return caller().assistant.send({
+        workspaceId: fx.workspaceId,
+        messages: [{ role: "user", content: "Render it." }],
+      });
+    };
+    const confirm = (turn: Awaited<ReturnType<typeof ask>>) => {
+      scripted([{ content: "It is rendering." }]);
+      const { toolCallId, summary, estimatedCostUsd, basis } = turn.pending!;
+      return caller().assistant.decide({
+        workspaceId: fx.workspaceId,
+        messages: turn.messages,
+        toolCallId,
+        approve: true,
+        approved: { summary, estimatedCostUsd, basis },
+      });
+    };
+
+    const waiting = await ask("r1");
+    expect(waiting.pending!.summary).toMatch(/script v1/);
+    // Another tab saves a new version before Confirm is pressed.
+    const newer = await caller().script.paste({ projectId: fx.projectId, text: "Another hook.\nAnother ending." });
+    const changed = await confirm(waiting);
+    expect(changed.pending).toMatchObject({ changed: true, summary: expect.stringMatching(/script v2/) });
+    // The same version with another emotion is another video too.
+    await caller().script.setLineEmotion({
+      projectId: fx.projectId,
+      scriptId: newer.id,
+      lineIndex: 0,
+      emotion: "excited",
+    });
+    const retagged = await confirm(changed);
+    expect(retagged.pending).toMatchObject({ changed: true });
+    expect(model.calls).toHaveLength(launched);
+
+    const done = await confirm(retagged);
+    expect(done.pending).toBeNull();
+    expect(results(done.messages)[0]).toMatchObject({ ok: true, summary: expect.stringMatching(/^Launched on/) });
+    expect(model.calls).toHaveLength(launched + 1);
+  });
+
   it("creates a project and saves its script through the tools", async () => {
     vi.stubEnv("OPENROUTER_API_KEY", "or-test");
     const actor = (await caller().actors.list()).find((a) => a.status === "active")!;

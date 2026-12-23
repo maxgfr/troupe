@@ -150,7 +150,14 @@ function Assistant({ workspaceId }: { workspaceId: string }) {
       confirmedBefore.current = Boolean(action.confirmed);
       setPending({ ...action, confirmed: true });
     }
-    decide.mutate({ workspaceId, messages, toolCallId: action.toolCallId, approve });
+    const { toolCallId, summary, estimatedCostUsd, basis } = action;
+    decide.mutate({
+      workspaceId,
+      messages,
+      toolCallId,
+      approve,
+      ...(approve ? { approved: { summary, estimatedCostUsd, basis } } : {}),
+    });
   };
   // The assistant still owes an answer: its model failed, or the page closed first.
   const last = messages.at(-1);
@@ -250,6 +257,12 @@ function Assistant({ workspaceId }: { workspaceId: string }) {
             className="rounded-xl border border-primary/50 bg-primary/8 p-3 text-sm"
           >
             <p className="font-medium">Confirm before it runs</p>
+            {pending.changed && !busy ? (
+              <p role="status" className="mt-1 text-pretty text-xs text-warning">
+                This is not what you were shown before: the script, the cast, the model or its price has changed since.
+                Nothing has run. Check it and confirm again.
+              </p>
+            ) : null}
             <p className="mt-1 text-pretty">{pending.summary}</p>
             <p className="mt-1 text-xs text-muted">
               {pending.estimatedCostUsd === null

@@ -8,6 +8,8 @@ import {
   type AssistantMessage,
   type AssistantModel,
   type AssistantTool,
+  type RunInput,
+  type RunResult,
   type ToolCall,
 } from "./loop";
 
@@ -97,7 +99,7 @@ describe("the assistant's loop", () => {
       tools,
       ctx,
       model: then.model,
-      decision: { toolCallId: "c2", approve: true },
+      decision: { toolCallId: "c2", approve: true, approved: waiting.pending! },
     });
     expect(ctx.log).toEqual(["create Nina"]);
     expect(done.pending).toBeNull();
@@ -137,7 +139,7 @@ describe("the assistant's loop", () => {
       tools,
       ctx,
       model: down,
-      decision: { toolCallId: "c5", approve: true },
+      decision: { toolCallId: "c5", approve: true, approved: waiting.pending! },
     });
     expect(cut.error).toBe("OpenRouter could not be reached.");
     expect(cut.pending).toBeNull();
@@ -153,6 +155,59 @@ describe("the assistant's loop", () => {
     expect(ctx.log).toEqual(["create Nina"]);
     expect(done.error).toBeNull();
     expect(done.messages.at(-1)).toEqual({ role: "assistant", content: "Nina is ready." });
+  });
+
+  it("runs only what was approved: a call that changed since waits for a new confirmation", async () => {
+    // The tool reads what it will do from the studio, as launch_render does.
+    const studio = { script: "v1", price: 0.5 };
+    const launch: AssistantTool<Record<string, never>, Ctx, { script: string }> = {
+      name: "launch",
+      description: "Launch.",
+      parameters: { type: "object", properties: {} },
+      args: z.object({}) as z.ZodType<Record<string, never>>,
+      quote: async () => ({
+        summary: "Render it.",
+        estimatedCostUsd: studio.price,
+        plan: { script: studio.script },
+      }),
+      async run(_args, ctx, plan) {
+        ctx.log.push(`launch ${plan.script}`);
+        return { ok: true, summary: "Launched." };
+      },
+    };
+    const ctx: Ctx = { log: [] };
+    const run = (model: AssistantModel, messages: AssistantMessage[], decision?: RunInput<Ctx>["decision"]) =>
+      runAssistant({
+        system: "S",
+        messages,
+        tools: [launch] as unknown as AssistantTool<never, Ctx>[],
+        ctx,
+        model,
+        decision,
+      });
+    const waiting = await run(scripted([{ content: null, tool_calls: [call("r1", "launch", {})] }]).model, [
+      user("Render"),
+    ]);
+    const decide = (approved: RunResult["pending"] | undefined) =>
+      run(scripted([{ content: "Launched." }]).model, waiting.messages, {
+        toolCallId: "r1",
+        approve: true,
+        approved: approved ?? undefined,
+      });
+
+    studio.script = "v2";
+    const newScript = await decide(waiting.pending);
+    expect(newScript.pending).toMatchObject({ toolCallId: "r1", summary: "Render it.", changed: true });
+    studio.price = 0.9;
+    const newPrice = await decide(newScript.pending);
+    expect(newPrice.pending).toMatchObject({ estimatedCostUsd: 0.9, changed: true });
+    // A page from before this check does not say what was approved.
+    expect((await decide(undefined)).pending).toMatchObject({ toolCallId: "r1", changed: true });
+    expect(ctx.log).toEqual([]);
+
+    const done = await decide(newPrice.pending);
+    expect(done.pending).toBeNull();
+    expect(ctx.log).toEqual(["launch v2"]);
   });
 
   it("fails the turn when the model fails before anything was done", async () => {

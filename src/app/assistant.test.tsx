@@ -68,6 +68,24 @@ afterEach(() => {
 });
 
 describe("the assistant's page", () => {
+  it("sends back what was shown with Confirm, and says when it is no longer that", () => {
+    const quoted = { ...pending, tool: "launch_render", summary: "Render v1.", basis: '{"scriptId":"s1"}' };
+    localStorage.setItem(KEY, JSON.stringify({ messages: asked, pending: quoted }));
+    render(<AssistantPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(decide).toHaveBeenCalledWith(
+      expect.objectContaining({
+        approve: true,
+        approved: { summary: "Render v1.", estimatedCostUsd: 0.01, basis: '{"scriptId":"s1"}' },
+      }),
+    );
+    const now = { ...quoted, summary: "Render v2.", basis: '{"scriptId":"s2"}', changed: true };
+    act(() => decideOptions.onSuccess({ messages: asked, pending: now, error: null }, { approve: true }));
+    expect(screen.getByText("Render v2.")).toBeDefined();
+    expect(screen.getByText(/not what you were shown before/)).toBeDefined();
+    expect(screen.getByRole("button", { name: "Confirm" })).toBeDefined();
+  });
+
   it("asks only for the answer again when the model failed after a confirmed action", () => {
     render(<AssistantPage />);
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));

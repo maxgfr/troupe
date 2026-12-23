@@ -14,8 +14,8 @@ export interface ToolContext {
   workspaceId: string;
 }
 
-type Tool<A> = AssistantTool<A, ToolContext>;
-const tool = <A>(t: Tool<A>) => t as unknown as AssistantTool<never, ToolContext>;
+type Tool<A, P> = AssistantTool<A, ToolContext, P>;
+const tool = <A, P>(t: Tool<A, P>) => t as unknown as AssistantTool<never, ToolContext>;
 
 const ok = (summary: string, data?: unknown, link?: ToolOutcome["link"]): ToolOutcome => ({
   ok: true,
@@ -85,6 +85,23 @@ async function renderPlan(ctx: ToolContext, input: { projectId: string; modelKey
   return { project, script, model, durationS, resolution, cost };
 }
 
+// Everything that makes the render what it is, so a confirmation holds for
+// this one alone. A version's text never changes, but its emotions can be
+// retagged in place (setLineEmotion), and the project can be recast.
+function renderApproval(plan: Awaited<ReturnType<typeof renderPlan>>) {
+  return {
+    scriptId: plan.script.id,
+    emotions: plan.script.lines.map((l) => l.emotion),
+    actorId: plan.project.actorId,
+    format: plan.project.format,
+    language: plan.project.language,
+    modelKey: plan.model.key,
+    modelLabel: plan.model.label,
+    durationS: plan.durationS,
+    resolution: plan.resolution,
+  };
+}
+
 export const ASSISTANT_TOOLS: AssistantTool<never, ToolContext>[] = [
   tool({
     name: "list_actors",
@@ -141,10 +158,15 @@ export const ASSISTANT_TOOLS: AssistantTool<never, ToolContext>[] = [
       return {
         summary: `Make ${args.name} (${args.gender}, ${args.ageRange}, ${args.style}): ${options.pictureCount} pictures with ${model?.label ?? options.defaultModel.id}, ${usd(cost)}.`,
         estimatedCostUsd: cost,
+        plan: { modelKey: model?.available ? model.key : null },
       };
     },
-    async run(args, ctx) {
-      const actor = await ctx.caller.actors.create({ workspaceId: ctx.workspaceId, ...args });
+    async run(args, ctx, plan) {
+      const actor = await ctx.caller.actors.create({
+        workspaceId: ctx.workspaceId,
+        ...args,
+        modelKey: plan.modelKey ?? undefined,
+      });
       return ok(
         `Made ${actor.name}${actor.costUsd !== null ? ` for $${actor.costUsd.toFixed(3)}` : ""}.`,
         { id: actor.id, name: actor.name, portraitUrl: actor.portraitUrl },
@@ -399,21 +421,21 @@ export const ASSISTANT_TOOLS: AssistantTool<never, ToolContext>[] = [
       return {
         summary: `Render "${plan.project.title}" (script v${plan.script.version}) on ${plan.model.label}: ${plan.durationS} s at ${plan.resolution}, ${plan.model.kind === "cloud" ? usd(plan.cost) : "free (local)"}.`,
         estimatedCostUsd: plan.model.kind === "cloud" ? plan.cost : 0,
+        plan: renderApproval(plan),
       };
     },
-    async run(args, ctx) {
-      const plan = await renderPlan(ctx, args);
+    async run(args, ctx, plan) {
       const render = await ctx.caller.generation.launchText({
         projectId: args.projectId,
-        scriptId: plan.script.id,
-        modelKey: plan.model.key,
+        scriptId: plan.scriptId,
+        modelKey: plan.modelKey,
         durationS: plan.durationS,
         resolution: plan.resolution,
       });
       return ok(
         render.status === "failed"
           ? `The render failed at once: ${render.errorDetail ?? "no reason given"}.`
-          : `Launched on ${plan.model.label}; it is ${render.status}. Check it with render_status.`,
+          : `Launched on ${plan.modelLabel}; it is ${render.status}. Check it with render_status.`,
         { generationId: render.id, status: render.status },
         { label: "The project's renders", href: `/projects/${args.projectId}` },
       );
@@ -479,17 +501,19 @@ export const ASSISTANT_TOOLS: AssistantTool<never, ToolContext>[] = [
       return {
         summary: `Render the shot on ${models.map((m) => m.label).join(", ")}: ${args.durationS} s, ${args.aspectRatio}, ${usd(cost)}.`,
         estimatedCostUsd: cost,
+        plan: {
+          resolution: args.resolution ?? models[0]!.defaults?.resolution ?? models[0]!.capabilities.resolutions[0]!,
+        },
       };
     },
-    async run(args, ctx) {
-      const first = await videoModel(ctx, args.modelKeys[0]!);
+    async run(args, ctx, plan) {
       const launched = await ctx.caller.shots.launch({
         workspaceId: ctx.workspaceId,
         text: args.text,
         modelKeys: args.modelKeys,
         aspectRatio: args.aspectRatio,
         durationS: args.durationS,
-        resolution: args.resolution ?? first.defaults?.resolution ?? first.capabilities.resolutions[0]!,
+        resolution: plan.resolution,
         audio: args.audio,
         actorId: args.actorId ?? null,
         count: 1,

@@ -10,6 +10,7 @@ import {
   runAssistant,
   type AssistantMessage,
   type AssistantModel,
+  type RunInput,
   type RunResult,
 } from "~/server/assistant/loop";
 import { ASSISTANT_SYSTEM_PROMPT, ASSISTANT_TOOLS } from "~/server/assistant/tools";
@@ -59,7 +60,7 @@ type Context = Awaited<ReturnType<typeof createTRPCContext>>;
 
 async function run(
   ctx: Context,
-  input: { workspaceId: string; messages: AssistantMessage[]; decision?: { toolCallId: string; approve: boolean } },
+  input: { workspaceId: string; messages: AssistantMessage[]; decision?: RunInput<unknown>["decision"] },
 ): Promise<RunResult> {
   const setup = await assistantSetup(ctx.db);
   if (!setup.apiKey && !modelOverride)
@@ -106,13 +107,28 @@ export const assistantRouter = createTRPCRouter({
   }),
 
   // Confirm or cancel the paid action the assistant is waiting on, then go on.
+  // `approved` is what the user was shown: without it, or when the action is
+  // no longer that, a confirmation gets the action back to confirm as it is now.
   decide: workspaceProcedure
-    .input(z.object({ messages: MESSAGES, toolCallId: z.string().min(1).max(200), approve: z.boolean() }))
+    .input(
+      z.object({
+        messages: MESSAGES,
+        toolCallId: z.string().min(1).max(200),
+        approve: z.boolean(),
+        approved: z
+          .object({
+            summary: z.string().max(5000),
+            estimatedCostUsd: z.number().nullable(),
+            basis: z.string().max(20_000).optional(),
+          })
+          .optional(),
+      }),
+    )
     .mutation(({ ctx, input }) =>
       run(ctx, {
         workspaceId: input.workspaceId,
         messages: input.messages as AssistantMessage[],
-        decision: { toolCallId: input.toolCallId, approve: input.approve },
+        decision: { toolCallId: input.toolCallId, approve: input.approve, approved: input.approved },
       }),
     ),
 });

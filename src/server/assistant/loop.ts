@@ -28,24 +28,55 @@ export interface ToolOutcome {
   link?: { label: string; href: string };
 }
 
+// What a paid call would do, in words, and its price. `plan` is everything
+// the tool read from the studio to say so and that its arguments leave out
+// (which script, which model): plain data, handed to `run` as it is.
+export interface Quote<P = unknown> {
+  summary: string;
+  estimatedCostUsd: number | null;
+  plan?: P;
+}
+
 // A tool that spends money waits for the user: its quote is shown with
-// Confirm and Cancel, and it runs only once confirmed.
-export interface AssistantTool<A = unknown, C = unknown> {
+// Confirm and Cancel, and it runs only once confirmed, on what was quoted.
+export interface AssistantTool<A = unknown, C = unknown, P = unknown> {
   name: string;
   description: string;
   // JSON schema of the arguments, as the model sees it.
   parameters: Record<string, unknown>;
   args: z.ZodType<A>;
-  quote?: (args: A, ctx: C) => Promise<{ summary: string; estimatedCostUsd: number | null }>;
-  run: (args: A, ctx: C) => Promise<ToolOutcome>;
+  quote?: (args: A, ctx: C) => Promise<Quote<P>>;
+  run: (args: A, ctx: C, plan: P) => Promise<ToolOutcome>;
 }
 
-export interface PendingAction {
-  toolCallId: string;
-  tool: string;
+// What the user saw when they confirmed. `basis` is the quote's plan as text.
+export interface Approved {
   summary: string;
   estimatedCostUsd: number | null;
+  basis?: string;
 }
+
+export interface PendingAction extends Approved {
+  toolCallId: string;
+  tool: string;
+  // It was confirmed, but it is no longer what was shown then.
+  changed?: true;
+}
+
+function pendingFor(toolCallId: string, tool: string, quote: Quote): PendingAction {
+  return {
+    toolCallId,
+    tool,
+    summary: quote.summary,
+    estimatedCostUsd: quote.estimatedCostUsd,
+    ...(quote.plan === undefined ? {} : { basis: JSON.stringify(quote.plan) }),
+  };
+}
+
+const isApproved = (now: PendingAction, approved: Approved) =>
+  now.summary === approved.summary &&
+  now.estimatedCostUsd === approved.estimatedCostUsd &&
+  now.basis === approved.basis;
 
 // One answer of the model: its text and the tools it calls.
 export type AssistantModel = (
@@ -98,8 +129,10 @@ export interface RunInput<C> {
   tools: AssistantTool<never, C>[];
   ctx: C;
   model: AssistantModel;
-  // The paid call the user just confirmed or cancelled.
-  decision?: { toolCallId: string; approve: boolean };
+  // The paid call the user just confirmed or cancelled. A confirmation runs
+  // only what it was given for: the call is quoted again, and one that
+  // changed since (or that does not say what was approved) waits anew.
+  decision?: { toolCallId: string; approve: boolean; approved?: Approved };
   maxSteps?: number;
 }
 
@@ -146,34 +179,28 @@ export async function runAssistant<C>(input: RunInput<C>): Promise<RunResult> {
         );
         continue;
       }
+      let plan: unknown;
       if (tool.quote) {
         const decided = input.decision?.toolCallId === call.id ? input.decision : undefined;
-        if (!decided) {
-          let quote: { summary: string; estimatedCostUsd: number | null };
-          try {
-            quote = await tool.quote(parsed.data, input.ctx);
-          } catch (error) {
-            answer(failure(errorText(error)));
-            continue;
-          }
-          return {
-            messages,
-            pending: {
-              toolCallId: call.id,
-              tool: tool.name,
-              summary: quote.summary,
-              estimatedCostUsd: quote.estimatedCostUsd,
-            },
-            error: null,
-          };
-        }
-        if (!decided.approve) {
+        if (decided && !decided.approve) {
           answer(failure("The user cancelled this. Do not run it again unless they ask for it."));
           continue;
         }
+        let quote: Quote;
+        try {
+          quote = await tool.quote(parsed.data, input.ctx);
+        } catch (error) {
+          answer(failure(errorText(error)));
+          continue;
+        }
+        const now = pendingFor(call.id, tool.name, quote);
+        if (!decided) return { messages, pending: now, error: null };
+        if (!decided.approved || !isApproved(now, decided.approved))
+          return { messages, pending: { ...now, changed: true }, error: null };
+        plan = quote.plan;
       }
       try {
-        answer(await tool.run(parsed.data, input.ctx));
+        answer(await tool.run(parsed.data, input.ctx, plan));
       } catch (error) {
         answer(failure(errorText(error)));
       }

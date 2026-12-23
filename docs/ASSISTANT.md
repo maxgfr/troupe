@@ -51,6 +51,11 @@ will do and its estimated cost (from the model's listed price; "no price
 listed" when the provider lists none). It runs only on Confirm; Cancel tells
 the model it was cancelled, and it does not ask again unless you do.
 
+Confirm holds for what the card says and nothing else. The action is quoted
+again at that moment, and when the script, the cast, the model or the price
+has changed since the card was shown, nothing runs: the card comes back with
+what it is now, to confirm or cancel.
+
 What a confirmed tool did is kept even when the model then fails to answer:
 the page shows the error with **Ask again for an answer**, which asks the
 model and runs nothing again. When the answer to a Confirm never came back

@@ -163,8 +163,9 @@ at `<base>licenses/` (linked from the landing page's footer).
     Apache License 2.0) instead. Troupe does not distribute either model's
     weights.
   - [Anthropic TypeScript SDK](https://github.com/anthropics/anthropic-sdk-typescript)
-    (`@anthropic-ai/sdk`) 0.131.0: MIT License. Used by the self-hosted
-    server only; messages to Claude are billed by Anthropic to the key's owner.
+    (`@anthropic-ai/sdk`) 1.20.0: Apache License 2.0 (MIT License before
+    version 1). Used by the self-hosted server only; messages to Claude
+    are billed by Anthropic to the key's owner.
 - **The local renderer's AI video mode** (`renderer/ltx/`, opt-in, in none of
   the published images). Troupe distributes none of the following; `uv`
   installs the Python packages into `renderer/ltx/.venv` (or, for the `ltx`
@@ -304,7 +305,7 @@ at `<base>licenses/` (linked from the landing page's footer).
     with [htmlparser2](https://github.com/fb55/htmlparser2) (MIT),
     css-select, css-what, domhandler, domutils, entities and nth-check
     (BSD 2-Clause), cssom and html-escaper (MIT), boolbase and uhyphen (ISC);
-    [unpdf](https://github.com/unjs/unpdf) 1.8 (MIT License), which bundles a
+    [unpdf](https://github.com/unjs/unpdf) 3.0 (MIT License), which bundles a
     build of Mozilla's [PDF.js](https://github.com/mozilla/pdf.js) (Apache
     License 2.0). unpdf is also bundled into the browser edition, in a chunk
     loaded when a PDF is read.

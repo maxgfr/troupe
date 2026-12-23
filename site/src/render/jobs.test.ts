@@ -119,8 +119,7 @@ describe("render jobs", () => {
   });
 
   it("keeps the other files when one does not fit, and that one's job", async () => {
-    for (const id of ["a-large", "b-small"])
-      await saveJob(record(id, { status: "succeeded", video: new Blob([id]) }));
+    for (const id of ["a-large", "b-small"]) await saveJob(record(id, { status: "succeeded", video: new Blob([id]) }));
     const kept: string[] = [];
     await expect(
       pruneJobs(

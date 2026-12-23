@@ -196,7 +196,9 @@ describe("the browser edition's data in Settings", () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     try {
       render(<LocalDataSettings data={data} />);
-      fireEvent.change(screen.getByLabelText("Backup file to import"), { target: { files: [new File(["x"], "b.tar")] } });
+      fireEvent.change(screen.getByLabelText("Backup file to import"), {
+        target: { files: [new File(["x"], "b.tar")] },
+      });
       fireEvent.click(await screen.findByRole("button", { name: "Export what is here first" }));
       expect(await screen.findByText(/^Saved troupe-backup-/)).toBeDefined();
       expect(click).toHaveBeenCalledOnce();

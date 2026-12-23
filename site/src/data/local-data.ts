@@ -92,7 +92,7 @@ export async function restoreBackup(backup: Backup): Promise<void> {
   reopen();
 }
 
-// Files no media asset refers to: left by an import cut short (a closed tab)
+// Files the studio does not refer to: left by an import cut short (a closed tab)
 // or a deletion that did not finish. The ids are read before the database,
 // and a render's file is only stored after its asset is recorded, so a file
 // stored meanwhile is never taken for a leftover.
@@ -101,7 +101,7 @@ export async function pruneUnreferencedMedia(): Promise<void> {
     await withDataLock(async () => {
       const stored = await mediaFileIds();
       if (stored.length === 0) return;
-      const referenced = await (await database()).referencedMediaIds();
+      const referenced = await (await database()).referencedMediaIds(stored);
       await deleteMediaFiles(stored.filter((id) => !referenced.has(id)));
     });
   } catch (error) {

@@ -2,6 +2,7 @@ import type { PGlite } from "@electric-sql/pglite";
 import { PGliteWorker } from "@electric-sql/pglite/worker";
 import { drizzle } from "drizzle-orm/pglite";
 
+import { actors, isCustomPicture } from "~/modules/actors";
 import { mediaAssets } from "~/modules/generation";
 import { ensureLocalStudio } from "~/modules/identity";
 import {
@@ -156,10 +157,19 @@ export function resetDatabase(): Promise<void> {
   });
 }
 
-// The media assets the studio has recorded: the files it needs.
-export async function referencedMediaIds(): Promise<Set<string>> {
+// The files the studio needs: the media assets it has recorded, and among the
+// `stored` ones the pictures of the actors made here, kept under their path
+// (custom-actors/<actorId>/…) without a media asset. They go by their actor,
+// which is recorded before its pictures are drawn, so a set being stored by
+// another tab is not taken for a leftover either.
+export async function referencedMediaIds(stored: string[]): Promise<Set<string>> {
   const { db } = await browserDatabase();
-  return new Set((await db.select({ id: mediaAssets.id }).from(mediaAssets)).map((row) => row.id));
+  const ids = new Set((await db.select({ id: mediaAssets.id }).from(mediaAssets)).map((row) => row.id));
+  const pictures = stored.filter(isCustomPicture);
+  if (pictures.length === 0) return ids;
+  const known = new Set((await db.select({ id: actors.id }).from(actors)).map((row) => row.id));
+  for (const path of pictures) if (known.has(path.split("/")[1]!)) ids.add(path);
+  return ids;
 }
 
 // Every table's rows, for a backup.

@@ -58,7 +58,9 @@ export async function sha256Hex(bytes: Uint8Array): Promise<string> {
 
 // Render one photo or voice clip and keep it. The row is saved first (as a
 // running shot), then completed with the file, or failed with a readable
-// reason: a provider's refusal never throws past here.
+// reason: neither a provider's refusal nor a full disk throws past here. One
+// cut short (the page closed, the server stopped) stays running until
+// failInterruptedMedia (shots.ts) finds it.
 export async function renderMediaShotWith(
   db: Db,
   input: MediaShotInput,
@@ -88,13 +90,18 @@ export async function renderMediaShotWith(
       parentGenerationId: input.parentGenerationId ?? null,
     })
     .returning();
-  const fail = async (code: string, detail: string) => {
+  const fail = async (
+    code: string,
+    detail: string,
+    cost: Partial<Pick<typeof generations.$inferInsert, "costUsd" | "costSource">> = {},
+  ) => {
     const [row] = await db
       .update(generations)
-      .set({ status: "failed", errorCode: code, errorDetail: detail.slice(0, 300), completedAt: new Date() })
+      .set({ status: "failed", errorCode: code, errorDetail: detail.slice(0, 300), completedAt: new Date(), ...cost })
       .where(eq(generations.id, gen!.id))
       .returning();
-    return row!;
+    // Deleted meanwhile: there is no row left to tell, only the caller.
+    return row ?? { ...gen!, status: "failed" as const, errorCode: code, errorDetail: detail };
   };
 
   let bytes: Uint8Array;
@@ -158,40 +165,59 @@ export async function renderMediaShotWith(
 
   const assetId = crypto.randomUUID();
   const storagePath = `renders/${input.projectId}/${gen!.id}.${kind.ext}`;
-  const kept = await keep({ assetId, storagePath, bytes, mime: kind.mime, ext: kind.ext, medium: model.medium });
-
-  const [project] = await db
-    .select({ workspaceId: projects.workspaceId })
-    .from(projects)
-    .where(eq(projects.id, input.projectId))
-    .limit(1);
+  const checksum = await sha256Hex(bytes);
   const size = model.medium === "image" ? imageSize(bytes) : null;
-  const [asset] = await db
-    .insert(mediaAssets)
-    .values({
-      id: assetId,
-      workspaceId: project!.workspaceId,
-      kind: "render",
-      storagePath,
-      mimeType: kind.mime,
-      bytes: bytes.length,
-      checksum: await sha256Hex(bytes),
-      meta: {
-        storage: kept.storage,
-        ...(size ?? {}),
-        ...(kept.durationS ? { durationS: kept.durationS } : {}),
-      },
-    })
-    .returning();
-  const [done] = await db
-    .update(generations)
-    .set({
-      status: "completed",
-      outputAssetId: asset!.id,
-      completedAt: new Date(),
-      ...(reportedCost != null ? { costUsd: String(reportedCost), costSource: "provider" as const } : {}),
-    })
-    .where(eq(generations.id, gen!.id))
-    .returning();
-  return done!;
+  const cost = reportedCost != null ? { costUsd: String(reportedCost), costSource: "provider" as const } : {};
+  try {
+    const kept = await keep({ assetId, storagePath, bytes, mime: kind.mime, ext: kind.ext, medium: model.medium });
+    return await db.transaction(async (tx) => {
+      const [project] = await tx
+        .select({ workspaceId: projects.workspaceId })
+        .from(projects)
+        .where(eq(projects.id, input.projectId))
+        .limit(1);
+      await tx.insert(mediaAssets).values({
+        id: assetId,
+        workspaceId: project!.workspaceId,
+        kind: "render",
+        storagePath,
+        mimeType: kind.mime,
+        bytes: bytes.length,
+        checksum,
+        meta: {
+          storage: kept.storage,
+          ...(size ?? {}),
+          ...(kept.durationS ? { durationS: kept.durationS } : {}),
+        },
+      });
+      const [done] = await tx
+        .update(generations)
+        .set({
+          status: "completed",
+          outputAssetId: assetId,
+          completedAt: new Date(),
+          // Taken for interrupted meanwhile (failInterruptedMedia in shots.ts).
+          errorCode: null,
+          errorDetail: null,
+          ...cost,
+        })
+        .where(eq(generations.id, gen!.id))
+        .returning();
+      if (!done) throw new Error("The shot was deleted before its file was stored.");
+      return done;
+    });
+  } catch (error) {
+    // Rendered, and billed, but there is no file: a failed shot, which can be
+    // deleted and relaunched, not one that seems to render for ever.
+    const reason = isOutOfSpace(error)
+      ? "there is no room left. Free some space, then relaunch it."
+      : `${error instanceof Error && error.message ? error.message : "the storage failed"}`;
+    return fail("STORAGE_FAILED", `The provider rendered it, but it could not be stored: ${reason}`, cost);
+  }
+}
+
+// A browser's storage and a server's disk, both full.
+function isOutOfSpace(error: unknown): boolean {
+  const { name, code } = (error ?? {}) as { name?: unknown; code?: unknown };
+  return name === "QuotaExceededError" || code === "ENOSPC";
 }

@@ -10,7 +10,14 @@ import { loadMediaModels, mediaApiKey } from "~/server/media-catalog";
 import { renderMediaShot } from "~/server/shot-media";
 import { loadActorPicture } from "~/server/actor-pictures";
 import { modelOptionsFor } from "~/modules/studio";
-import { deleteShots, ensureShotsProject, favoriteShot, listShots, ShotBusyError } from "~/server/shots";
+import {
+  deleteShots,
+  ensureShotsProject,
+  failInterruptedMedia,
+  favoriteShot,
+  listShots,
+  ShotBusyError,
+} from "~/server/shots";
 import { pickLaunchAdapter } from "./_adapters";
 import { MODEL_KEY, violates } from "./generation";
 
@@ -136,6 +143,7 @@ export const shotsRouter = createTRPCRouter({
       // project timeline does.
       if (ctx.ingest) await reconcileDueJobs(ctx.db, { adapters: ctx.catalog.adapters, ingest: ctx.ingest, limit: 1 });
       const projectId = await ensureShotsProject(ctx.db, input.workspaceId);
+      await failInterruptedMedia(ctx.db, projectId);
       const rows = await listShots(ctx.db, projectId, { favorites: input.favorites, before: input.before });
       const media = await loadMediaModels(ctx.db);
       const labels = new Map([...ctx.catalog.models, ...media].map((m) => [m.key, m.label]));
@@ -318,6 +326,7 @@ export const shotsRouter = createTRPCRouter({
   // Try a failed shot again with the same text, model and settings, once.
   relaunch: workspaceProcedure.input(z.object({ generationId: z.string().uuid() })).mutation(async ({ ctx, input }) => {
     const projectId = await ensureShotsProject(ctx.db, input.workspaceId);
+    await failInterruptedMedia(ctx.db, projectId);
     const [failed] = await ctx.db
       .select()
       .from(generations)
@@ -398,6 +407,7 @@ export const shotsRouter = createTRPCRouter({
     .input(z.object({ generationIds: z.array(z.string().uuid()).min(1).max(200) }))
     .mutation(async ({ ctx, input }) => {
       const projectId = await ensureShotsProject(ctx.db, input.workspaceId);
+      await failInterruptedMedia(ctx.db, projectId);
       const { deleted, files } = await deleteShots(ctx.db, projectId, input.generationIds).catch(asBadRequest);
       try {
         await ctx.media.remove(files);

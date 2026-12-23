@@ -1,9 +1,10 @@
-import { and, desc, eq, inArray, isNotNull, lt } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, lt, ne } from "drizzle-orm";
 
 import type { Db } from "~/server/db/types";
 import type { StoredFile } from "~/server/media/store";
 import { generations, mediaAssets } from "~/modules/generation";
 import { projects } from "~/modules/studio";
+import { MEDIA_TIMEOUT_MS } from "~/server/shot-media-core";
 
 // The Shots page keeps its renders in one hidden project per workspace, so
 // they share the project renders' storage, polling and access rules. It is
@@ -36,6 +37,33 @@ export async function ensureShotsProject(db: Db, workspaceId: string): Promise<s
   const id = made?.id ?? (await find());
   if (!id) throw new Error("The Shots project could not be created.");
   return id;
+}
+
+// How long a photo or a voice clip can still be on its way: its provider's
+// time limit, then the time to store the file.
+const MEDIA_ALIVE_MS = MEDIA_TIMEOUT_MS + 2 * 60_000;
+
+// A photo or a voice clip renders inside the request that launched it: no job
+// is left to follow when the page closes or the server stops before its end.
+// Past the time one can take, it is failed, so it can be deleted or relaunched.
+export async function failInterruptedMedia(db: Db, projectId: string, now = new Date()): Promise<void> {
+  await db
+    .update(generations)
+    .set({
+      status: "failed",
+      errorCode: "INTERRUPTED",
+      errorDetail:
+        "It was interrupted before its file was stored: the page was closed or the server stopped. The provider may have billed it.",
+      completedAt: now,
+    })
+    .where(
+      and(
+        eq(generations.projectId, projectId),
+        ne(generations.medium, "video"),
+        inArray(generations.status, ["queued", "in_progress"]),
+        lt(generations.createdAt, new Date(now.getTime() - MEDIA_ALIVE_MS)),
+      ),
+    );
 }
 
 export const SHOTS_PAGE_SIZE = 40;

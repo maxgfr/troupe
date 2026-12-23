@@ -5,6 +5,8 @@ import { seedFixture, type Fixture } from "~/test/fixture";
 import { testCaller } from "~/test/caller";
 import { fakeAdapter, finishGeneration, type FakeAdapter } from "~/test/adapters";
 import type { Db } from "~/server/db/types";
+import { generations } from "~/modules/generation";
+import { ensureShotsProject } from "~/server/shots";
 
 const MEMBER = "81111111-1111-4111-8111-111111111111";
 const STRANGER = "82222222-2222-4222-8222-222222222222";
@@ -172,6 +174,50 @@ describe("shots router", () => {
     expect(await caller().shots.delete({ workspaceId: fx.workspaceId, generationIds: [shot!.id] })).toEqual({
       deleted: 1,
     });
+  });
+
+  it("fails a photo whose launch was cut short, so it can be deleted or relaunched", async () => {
+    const projectId = await ensureShotsProject(db, fx.workspaceId);
+    const row = {
+      projectId,
+      modelKey: "photo-openai-gpt-image-2",
+      provider: "openai",
+      modelId: "gpt-image-2",
+      inputMode: "text" as const,
+      tier: "draft" as const,
+      prompt: "A mug of coffee on linen.",
+      aspectRatio: "1:1",
+      durationS: 0,
+      resolution: "",
+      status: "in_progress" as const,
+    };
+    const minutesAgo = (n: number) => new Date(Date.now() - n * 60_000);
+    // Two left by a closed page an hour ago; one still being drawn; a video,
+    // whose job is followed elsewhere.
+    const [cut, unseen, drawing, video] = await db
+      .insert(generations)
+      .values([
+        { ...row, medium: "image", createdAt: minutesAgo(60) },
+        { ...row, medium: "image", createdAt: minutesAgo(60) },
+        { ...row, medium: "image", createdAt: minutesAgo(2) },
+        { ...row, medium: "video", createdAt: minutesAgo(60) },
+      ])
+      .returning({ id: generations.id });
+    const remove = (id: string) => caller().shots.delete({ workspaceId: fx.workspaceId, generationIds: [id] });
+
+    // Without the gallery having been read before.
+    expect(await remove(unseen!.id)).toEqual({ deleted: 1 });
+    await expect(remove(drawing!.id)).rejects.toMatchObject({ message: expect.stringMatching(/still rendering/) });
+    const gallery = await caller().shots.list({ workspaceId: fx.workspaceId });
+    const status = (id: string) => gallery.find((shot) => shot.id === id);
+    expect(status(cut!.id)).toMatchObject({
+      status: "failed",
+      errorCode: "INTERRUPTED",
+      errorDetail: expect.stringMatching(/interrupted.*may have billed/),
+    });
+    expect(status(drawing!.id)).toMatchObject({ status: "in_progress" });
+    expect(status(video!.id)).toMatchObject({ status: "in_progress" });
+    expect(await remove(cut!.id)).toEqual({ deleted: 1 });
   });
 
   it("shows a workspace's shots to its members only", async () => {

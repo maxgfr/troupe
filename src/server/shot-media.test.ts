@@ -11,6 +11,7 @@ import type { Db } from "~/server/db/types";
 import { createTestDb, type TestDb } from "~/test/db";
 import { seedFixture, type Fixture } from "~/test/fixture";
 import { ensureShotsProject } from "./shots";
+import { renderMediaShotWith } from "./shot-media-core";
 import { imageSize, renderMediaShot, sniffMedia, type MediaRenderer } from "./shot-media";
 
 let t: TestDb;
@@ -164,6 +165,40 @@ describe("photo and voice shots", () => {
     expect(wrong).toMatchObject({ status: "failed", errorCode: "INVALID_FILE", outputAssetId: null });
     const rows = await db.select().from(generations).where(eq(generations.id, wrong.id));
     expect(rows[0]!.completedAt).not.toBeNull();
+  });
+
+  it("fails a shot whose file cannot be stored, with the reason and what it cost", async () => {
+    const projectId = await ensureShotsProject(db, fx.workspaceId);
+    const input = {
+      projectId,
+      model: model({}),
+      apiKey: "k",
+      text: "x",
+      image: { aspectRatio: "1:1" },
+      estimatedCostUsd: 0.04,
+    };
+    const full = async () => {
+      throw Object.assign(new Error("ENOSPC: no space left on device"), { code: "ENOSPC" });
+    };
+    const noRoom = await renderMediaShotWith(db, input, full, renderers());
+    expect(noRoom).toMatchObject({
+      status: "failed",
+      errorCode: "STORAGE_FAILED",
+      errorDetail: expect.stringMatching(/could not be stored: there is no room left/),
+      outputAssetId: null,
+      // The provider rendered it: what it charged is not forgotten.
+      costUsd: "0.042",
+      costSource: "provider",
+    });
+    const offline = await renderMediaShotWith(
+      db,
+      input,
+      async () => {
+        throw new Error("The storage did not answer.");
+      },
+      renderers(),
+    );
+    expect(offline).toMatchObject({ status: "failed", errorDetail: expect.stringContaining("did not answer") });
   });
 
   it("reads a file's type from its bytes and an image's size from its header", () => {

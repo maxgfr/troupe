@@ -1,3 +1,5 @@
+import { CONVERSATION_PREFIX } from "~/app/(app)/assistant/saved";
+import { MEDIA_MEMORY_KEY, MEMORY_KEY } from "~/app/(app)/shots/shot-settings";
 import type { LocalData } from "~/app/_components/edition";
 import {
   clearMediaFiles,
@@ -14,8 +16,8 @@ import { checkMigrations, packBackup, summarize, unpackBackup, type Backup } fro
 import { storage } from "./storage";
 
 // All of the browser edition's data, which lives in this browser alone:
-// the database (site/src/db), the renders (site/src/media.ts) and the render
-// jobs (site/src/render/jobs.ts). Deleting or importing reloads every open
+// the database (site/src/db), the renders (site/src/media.ts), the render
+// jobs (site/src/render/jobs.ts) and the drafts in localStorage. Deleting or importing reloads every open
 // tab of the studio onto the result.
 
 // The database and its migrations load when first needed, not with the shell
@@ -43,6 +45,23 @@ function withDataLock<T>(run: () => Promise<T>): Promise<T> {
   return navigator.locks ? (navigator.locks.request(DATA_LOCK, run) as unknown as Promise<T>) : run();
 }
 
+// What was written in the studio and kept in localStorage: the assistant's
+// conversations (one per workspace) and the drafts of the Shots composers.
+// Only these keys, by name: the origin is shared with other sites. The theme
+// and the dismissed note are choices about the display, and stay.
+function forgetWriting() {
+  let keys: string[];
+  try {
+    keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i) ?? "");
+  } catch {
+    return; // No storage in this browser: nothing was kept.
+  }
+  for (const key of keys) {
+    if (key.startsWith(CONVERSATION_PREFIX) || key === MEMORY_KEY || key === MEDIA_MEMORY_KEY)
+      localStorage.removeItem(key);
+  }
+}
+
 async function deleteAll(): Promise<void> {
   await withDataLock(async () => {
     await (await database()).resetDatabase();
@@ -50,6 +69,7 @@ async function deleteAll(): Promise<void> {
     await clearJobs();
     // The saved API keys go with everything else.
     await forgetBrowserSecretKey();
+    forgetWriting();
   });
   reopen();
 }

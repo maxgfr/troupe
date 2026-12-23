@@ -20,8 +20,8 @@ export type Pending = {
 };
 export type Conversation = { messages: Message[]; pending: Pending | null };
 
-const PREFIX = "troupe-assistant:";
-export const storageKey = (workspaceId: string) => `${PREFIX}${workspaceId}`;
+export const CONVERSATION_PREFIX = "troupe-assistant:";
+export const storageKey = (workspaceId: string) => `${CONVERSATION_PREFIX}${workspaceId}`;
 
 // Fired in this page when an answer was saved, which "storage" (other tabs
 // only) does not do.

@@ -26,6 +26,17 @@ vi.mock("../shims/secrets", () => secrets);
 
 const assign = vi.fn();
 vi.stubGlobal("window", { location: { assign, reload: vi.fn() } });
+// localStorage, shared with every other site of the origin.
+const stored = new Map<string, string>();
+vi.stubGlobal("localStorage", {
+  get length() {
+    return stored.size;
+  },
+  key: (i: number) => [...stored.keys()][i] ?? null,
+  getItem: (key: string) => stored.get(key) ?? null,
+  setItem: (key: string, value: string) => void stored.set(key, value),
+  removeItem: (key: string) => void stored.delete(key),
+});
 // One tab here: no channel to the others.
 vi.stubGlobal("BroadcastChannel", undefined);
 
@@ -105,6 +116,32 @@ describe("deleting everything", () => {
     // The saved API keys go too.
     expect(secrets.forgetBrowserSecretKey).toHaveBeenCalledOnce();
     expect(assign).toHaveBeenCalledWith("/app/dashboard");
+  });
+});
+
+describe("what was written in the studio and kept in localStorage", () => {
+  beforeEach(() => {
+    stored.clear();
+    for (const key of [
+      "troupe-assistant:w1",
+      "troupe-assistant:w2",
+      "troupe.shots.composer",
+      "troupe.shots.media",
+      "troupe-theme",
+      "another-site:troupe-assistant:w1",
+    ])
+      stored.set(key, "text");
+  });
+
+  it("goes with everything else, and nothing of another site does", async () => {
+    await localData.deleteAll();
+    expect([...stored.keys()].sort()).toEqual(["another-site:troupe-assistant:w1", "troupe-theme"]);
+    expect(assign).toHaveBeenCalledWith("/app/dashboard");
+  });
+
+  it("stays when a backup is imported", async () => {
+    await restoreBackup(backup([]));
+    expect(stored.size).toBe(6);
   });
 });
 

@@ -92,8 +92,10 @@ that site only: the database (IndexedDB `/pglite/troupe`), the renders
   benchmark and setting. **Import data…** reads one, says what it holds
   (projects, videos, size, date), and replaces everything in this browser
   once confirmed. Every open tab of the studio reloads onto the result.
-- **Delete all local data**, after a confirmation, in every open tab. It is
-  also offered when the studio cannot load.
+- **Delete all local data**, after a confirmation, in every open tab: also the
+  assistant's conversations and the Shots drafts, which are kept in
+  `localStorage` and are in no backup. The theme stays. It is also offered when
+  the studio cannot load.
 
 Not in a backup: the theme (a per-device choice) and the downloaded model
 weights, which download again on first use.
@@ -105,12 +107,12 @@ A plain tar archive (POSIX ustar, no compression; any `tar` lists it):
 | Entry | Contents |
 |---|---|
 | `troupe-backup.json` | `{ format: "troupe-backup", version: 1, createdAt, database: { migrations, tables }, media: [{ id, storagePath, type, size }] }` |
-| `media/<asset id>` | each render, byte for byte |
+| `media/<id>` | each render or library file under its asset id, and each picture of an actor made here under its path (`custom-actors/<actor id>/v<version>/<shot>.<ext>`), byte for byte |
 
 `database.migrations` are the migrations the studio had applied, and
 `database.tables` every table's rows as Postgres writes them in JSON. Media
-entries must be `video/mp4` or `video/webm` (what the studio stores), with
-an asset id for a name.
+entries must be of a type the studio stores (videos, sounds, pictures and
+PDF), with an asset id or an actor's picture path for a name.
 
 Before anything is shown or written, an import refuses a file that is not a
 backup, is incomplete, lists another media type, or comes from a newer build

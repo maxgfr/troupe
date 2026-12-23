@@ -259,11 +259,23 @@ test("exports all local data, deletes it, and imports it back", async ({ page })
   expect(saved.suggestedFilename()).toMatch(/^troupe-backup-\d{4}-\d{2}-\d{2}-\d{4}\.tar$/);
   const backup = test.info().outputPath("backup.tar");
   await saved.saveAs(backup);
+  // The page cannot know that the file was kept, and does not say so.
+  await expect(page.getByText(/^Download started: troupe-backup-.*Check that the file/)).toBeVisible();
+
+  // A draft and a conversation, as the Shots and Assistant pages keep them.
+  const written = () =>
+    page.evaluate(() => Object.keys(localStorage).filter((key) => /^troupe(\.shots\.|-assistant:)/.test(key)));
+  await page.evaluate(() => {
+    localStorage.setItem("troupe.shots.composer", JSON.stringify({ text: "A private draft." }));
+    localStorage.setItem("troupe-assistant:w1", JSON.stringify({ messages: [], pending: null }));
+  });
+  expect(await written()).toHaveLength(2);
 
   await page.getByRole("button", { name: "Delete all local data" }).click();
   await page.getByRole("button", { name: "Delete everything" }).click();
   await expect(page).toHaveURL(/\/troupe\/app\/dashboard$/, MIGRATING);
   await expect(page.getByText("Create your first project")).toBeVisible(MIGRATING);
+  expect(await written()).toEqual([]);
 
   await page.goto(`${APP}/settings`);
   await page.getByLabel("Backup file to import").setInputFiles(backup);

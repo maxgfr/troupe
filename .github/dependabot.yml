@@ -35,10 +35,16 @@ updates:
     commit-message:
       prefix: ci
       include: scope
+    groups:
+      actions:
+        patterns: ["*"]
   - package-ecosystem: docker
     directory: /
     schedule:
       interval: monthly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
     commit-message:
       prefix: fix
       include: scope

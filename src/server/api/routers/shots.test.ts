@@ -238,6 +238,35 @@ describe("shots router", () => {
     expect(await remove(cut!.id)).toEqual({ deleted: 1 });
   });
 
+  it("gives the newest forty shots, and every earlier one when asked for more", async () => {
+    const projectId = await ensureShotsProject(db, fx.workspaceId);
+    const at = Date.now() - 60_000;
+    await db.insert(generations).values(
+      Array.from({ length: 45 }, (_, i) => ({
+        projectId,
+        modelKey: "fal-kling",
+        provider: "fal",
+        modelId: "kling",
+        inputMode: "text" as const,
+        tier: "draft" as const,
+        prompt: `Shot ${i}`,
+        aspectRatio: "16:9",
+        durationS: 5,
+        resolution: "720p",
+        status: "failed" as const,
+        // Launched in one go: some share their time.
+        createdAt: new Date(at + Math.floor(i / 5)),
+      })),
+    );
+    const list = async (limit?: number) =>
+      (await caller().shots.list({ workspaceId: fx.workspaceId, limit })).map((shot) => shot.id);
+    const newest = await list();
+    expect(newest).toHaveLength(40);
+    const all = await list(81);
+    expect(all).toHaveLength(45);
+    expect(all.slice(0, 40)).toEqual(newest);
+  });
+
   it("shows a workspace's shots to its members only", async () => {
     const [shot] = await caller().shots.launch({ workspaceId: fx.workspaceId, ...SHOT });
     await expect(caller(STRANGER).shots.list({ workspaceId: fx.workspaceId })).rejects.toMatchObject({

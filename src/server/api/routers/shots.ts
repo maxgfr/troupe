@@ -138,12 +138,13 @@ export const shotsRouter = createTRPCRouter({
     };
   }),
 
-  // The gallery, newest first, one page at a time.
+  // The gallery, newest first: the newest page, or as many as asked for.
   list: workspaceProcedure
     .input(
       z.object({
         favorites: z.boolean().optional(),
         before: z.date().optional(),
+        limit: z.number().int().min(1).max(100_000).optional(),
       }),
     )
     .query(async ({ ctx, input }) => {
@@ -152,7 +153,11 @@ export const shotsRouter = createTRPCRouter({
       if (ctx.ingest) await reconcileDueJobs(ctx.db, { adapters: ctx.catalog.adapters, ingest: ctx.ingest, limit: 1 });
       const projectId = await ensureShotsProject(ctx.db, input.workspaceId);
       await failInterruptedMedia(ctx.db, projectId);
-      const rows = await listShots(ctx.db, projectId, { favorites: input.favorites, before: input.before });
+      const rows = await listShots(ctx.db, projectId, {
+        favorites: input.favorites,
+        before: input.before,
+        limit: input.limit,
+      });
       const media = await loadMediaModels(ctx.db);
       const labels = new Map([...ctx.catalog.models, ...media].map((m) => [m.key, m.label]));
       const relaunched = new Set(rows.map((r) => r.parentGenerationId).filter(Boolean));

@@ -68,8 +68,8 @@ export async function failInterruptedMedia(db: Db, projectId: string, now = new 
 
 export const SHOTS_PAGE_SIZE = 40;
 
-// The workspace's shots, newest first. `before` is the createdAt of the last
-// shot of the previous page.
+// The workspace's shots, newest first: the newest SHOTS_PAGE_SIZE, or `limit`
+// of them. `before` leaves out the shots made at that time or later.
 export async function listShots(
   db: Db,
   projectId: string,
@@ -86,7 +86,8 @@ export async function listShots(
         opts.before ? lt(generations.createdAt, opts.before) : undefined,
       ),
     )
-    .orderBy(desc(generations.createdAt))
+    // The id settles shots launched at the same instant, so the order holds.
+    .orderBy(desc(generations.createdAt), desc(generations.id))
     .limit(opts.limit ?? SHOTS_PAGE_SIZE);
   return rows.map(({ generation, meta, mimeType }) => ({
     ...generation,

@@ -38,6 +38,8 @@ import type { MediaShotModel, Shot, ShotModel } from "./types";
 const UNDO_MS = 6000;
 // How often the gallery asks again while a shot renders.
 const POLL_MS = 4000;
+// How many shots the gallery opens with, and adds with "Show earlier shots".
+const PAGE = 40;
 
 const STARTERS: Record<ShotMedium, string[]> = {
   video: [
@@ -156,9 +158,19 @@ function ShotsStudio({ workspaceId }: { workspaceId: string }) {
   const models = api.shots.models.useQuery({ workspaceId });
   const mediaModels = api.shots.mediaModels.useQuery({ workspaceId });
   const actors = api.actors.list.useQuery(undefined, { staleTime: 5 * 60_000 });
+  // One list, longer with each "Show earlier shots": polling, the viewer and a
+  // pending deletion work on it as a whole. One more than is shown is asked
+  // for, which says whether there are earlier ones.
+  const favorites = scope === "favorites";
+  const [shown, setShown] = useState<Record<GalleryScope, number>>({ all: PAGE, favorites: PAGE });
   const list = api.shots.list.useQuery(
-    { workspaceId, favorites: scope === "favorites" },
+    { workspaceId, favorites, limit: shown[scope] + 1 },
     {
+      // The shorter list stays while the longer one loads, never another tab's.
+      placeholderData: (previous, query) =>
+        (query?.queryKey[1] as { input?: { favorites?: boolean } } | undefined)?.input?.favorites === favorites
+          ? previous
+          : undefined,
       refetchInterval: (query) =>
         query.state.data?.some((s) => s.status === "queued" || s.status === "in_progress") ? POLL_MS : false,
     },
@@ -403,7 +415,13 @@ function ShotsStudio({ workspaceId }: { workspaceId: string }) {
     setFocusNonce((n) => n + 1);
   };
 
-  const shots = useMemo(() => (list.data ?? []).filter((s) => !pending?.ids.includes(s.id)), [list.data, pending]);
+  const visible = shown[scope];
+  const shots = useMemo(
+    () => (list.data ?? []).slice(0, visible).filter((s) => !pending?.ids.includes(s.id)),
+    [list.data, visible, pending],
+  );
+  const loadingEarlier = list.isPlaceholderData;
+  const earlier = loadingEarlier || (list.data?.length ?? 0) > visible;
   const loadError = models.error ?? list.error;
 
   return (
@@ -481,15 +499,27 @@ function ShotsStudio({ workspaceId }: { workspaceId: string }) {
           </EmptyState>
         )
       ) : (
-        <Gallery
-          shots={shots}
-          onOpen={setViewing}
-          onReuse={reuse}
-          onFavorite={(shot) => favorite.mutate({ workspaceId, generationId: shot.id, on: !shot.favorite })}
-          onDelete={remove}
-          onRelaunch={(shot) => relaunch.mutate({ workspaceId, generationId: shot.id })}
-          relaunching={relaunch.isPending ? (relaunch.variables?.generationId ?? null) : null}
-        />
+        <>
+          <Gallery
+            shots={shots}
+            onOpen={setViewing}
+            onReuse={reuse}
+            onFavorite={(shot) => favorite.mutate({ workspaceId, generationId: shot.id, on: !shot.favorite })}
+            onDelete={remove}
+            onRelaunch={(shot) => relaunch.mutate({ workspaceId, generationId: shot.id })}
+            relaunching={relaunch.isPending ? (relaunch.variables?.generationId ?? null) : null}
+          />
+          {earlier ? (
+            <Button
+              variant="secondary"
+              className="self-center"
+              disabled={loadingEarlier}
+              onClick={() => setShown((s) => ({ ...s, [scope]: s[scope] + PAGE }))}
+            >
+              {loadingEarlier ? "Loading…" : "Show earlier shots"}
+            </Button>
+          ) : null}
+        </>
       )}
 
       <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 sm:bottom-6">

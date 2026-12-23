@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { customPicturePath } from "~/modules/actors/pictures";
 import { BackupTooNewError } from "~/server/db/pglite-migrate";
 import { backupFilename, checkManifest, checkMigrations, packBackup, summarize, unpackBackup } from "./backup";
 import { readTar, writeTar } from "./tar";
@@ -34,6 +35,21 @@ describe("browser edition backups", () => {
     ]);
     expect(new Uint8Array(await backup.media[0]!.blob.arrayBuffer())).toEqual(new Uint8Array(1500).fill(7));
     expect(summarize(backup)).toEqual({ createdAt: now, projects: 2, videos: 2, bytes: 1510 });
+  });
+
+  it("round-trips the pictures of an actor made here, which no video count includes", async () => {
+    // As storeActorPicture (site/src/shims/actor-pictures.ts) keeps them:
+    // the storage path is the id.
+    const pictures = ["front.webp", "three-quarter.png", "speaking.jpg"].map((file) => {
+      const path = customPicturePath("6f1c1a52-3a0e-4f0e-9a51-1b0d7c2f4e10", 12, file);
+      return { id: path, storagePath: path, blob: new Blob([file], { type: "image/webp" }) };
+    });
+    const backup = await unpackBackup(packBackup({ database, media: [...media, ...pictures], now }).blob);
+    expect(backup.media.slice(2).map((m) => [m.id, m.storagePath, m.blob.type])).toEqual(
+      pictures.map((p) => [p.id, p.id, "image/webp"]),
+    );
+    expect(await backup.media[2]!.blob.text()).toBe("front.webp");
+    expect(summarize(backup).videos).toBe(2);
   });
 
   it("names the file with a zero-padded local date and time", () => {
@@ -84,7 +100,20 @@ describe("browser edition backups", () => {
     for (const type of ["text/html", "image/svg+xml", "application/javascript", "", "video/mp4; charset=x"]) {
       expect(() => checkManifest(manifest({}, { type })), type).toThrow(/damaged/);
     }
-    for (const id of ["../sw.js", "a/b", "", "x".repeat(200)])
+    for (const id of [
+      "../sw.js",
+      "a/b",
+      "",
+      "x".repeat(200),
+      // Only the exact path of an actor's picture may hold slashes.
+      "custom-actors/../sw.js",
+      "custom-actors/a1/v1/../../../sw.js",
+      "custom-actors/a1/v1/page.html",
+      "custom-actors/a1/v1/front.webp/x",
+      "custom-actors/a1/front.webp",
+      "x/custom-actors/a1/v1/front.webp",
+      `custom-actors/${"a".repeat(100)}/v1/front.webp`,
+    ])
       expect(() => checkManifest(manifest({}, { id })), id).toThrow(/damaged/);
     for (const version of [0, -1, 1.5, "1", null])
       expect(() => checkManifest(manifest({ version })), String(version)).toThrow(/not a Troupe backup|damaged/);

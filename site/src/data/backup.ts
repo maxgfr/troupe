@@ -1,4 +1,5 @@
 import type { BackupSummary } from "~/app/_components/edition";
+import { isCustomPicture } from "~/modules/actors/pictures";
 import { BackupTooNewError, type PgliteSnapshot } from "~/server/db/pglite-migrate";
 import type { MediaFile } from "../media";
 import { readTar, writeTar } from "./tar";
@@ -7,7 +8,9 @@ import { readTar, writeTar } from "./tar";
 //
 //   troupe-backup.json   this manifest: the database (every table's rows and
 //                        the migrations it had applied) and the list of files
-//   media/<asset id>     each render, as stored in IndexedDB
+//   media/<file id>      each file, as stored in IndexedDB: a render or a
+//                        library file under its asset id, a made actor's
+//                        picture under its storage path
 //
 // Version 1. A later version may add fields; this one refuses what it cannot
 // read rather than guess. The database part is plain JSON, so a backup made
@@ -37,8 +40,12 @@ export const MEDIA_TYPES: readonly string[] = [
   "image/webp",
   "application/pdf",
 ];
-// Asset ids are UUIDs; they also name the archive entries.
-const MEDIA_ID = /^[A-Za-z0-9_-]{1,64}$/;
+// Asset ids are UUIDs; they also name the archive entries. A picture of an
+// actor made here has its storage path for id (customPicturePath in
+// src/modules/actors/pictures.ts), and only that shape may hold slashes.
+const ASSET_ID = /^[A-Za-z0-9_-]{1,64}$/;
+const ACTOR_PICTURE_ID = /^custom-actors\/[A-Za-z0-9_-]{1,64}\/v\d{1,6}\/[A-Za-z0-9_-]{1,64}\.(?:png|jpe?g|webp)$/;
+const isMediaId = (id: string) => ASSET_ID.test(id) || ACTOR_PICTURE_ID.test(id);
 const mediaPath = (id: string) => `media/${id}`;
 
 interface Manifest {
@@ -125,7 +132,7 @@ export function checkManifest(value: unknown): Manifest {
       (m) =>
         isRecord(m) &&
         isString(m.id) &&
-        MEDIA_ID.test(m.id) &&
+        isMediaId(m.id) &&
         isString(m.storagePath) &&
         isString(m.type) &&
         MEDIA_TYPES.includes(m.type) &&
@@ -157,7 +164,7 @@ export async function unpackBackup(file: Blob): Promise<Backup> {
   const media = manifest.media.map((entry) => {
     const data = files.get(mediaPath(entry.id));
     if (!data || data.size !== entry.size)
-      throw new BackupError("This backup is incomplete: a video it lists is missing or cut short.");
+      throw new BackupError("This backup is incomplete: a file it lists is missing or cut short.");
     return { id: entry.id, storagePath: entry.storagePath, blob: new Blob([data], { type: entry.type }) };
   });
   return { createdAt: new Date(manifest.createdAt), database: manifest.database, media };
@@ -175,8 +182,11 @@ export function summarize(backup: Backup): BackupSummary {
   return {
     createdAt: backup.createdAt,
     projects: backup.database.tables.troupe_project?.length ?? 0,
-    // Renders: the library's files are counted with the database's rows.
-    videos: backup.media.filter((file) => !file.storagePath.startsWith("library/")).length,
+    // Renders: the library's files are counted with the database's rows, and
+    // an actor's pictures come with the actor.
+    videos: backup.media.filter(
+      (file) => !file.storagePath.startsWith("library/") && !isCustomPicture(file.storagePath),
+    ).length,
     bytes: backup.media.reduce((total, file) => total + file.blob.size, 0),
   };
 }

@@ -119,7 +119,7 @@ push to `main`, `.github/workflows/release.yml` runs
 on the commits since the last `v*` tag. When one of them calls for a release
 (table above), it:
 
-1. tags the commit `vX.Y.Z` and publishes a
+1. tags the commit `vX.Y.Z` and drafts a
    [GitHub Release](https://github.com/maxgfr/troupe/releases) whose notes
    are generated from the commits, with files attached by
    `scripts/release-assets.sh`: the CLI in one file
@@ -128,7 +128,9 @@ on the commits since the last `v*` tag. When one of them calls for a release
 2. attaches the CLI as standalone binaries, with no Node.js needed
    (`scripts/cli-binaries.sh`: `troupe-macos-arm64`, `troupe-macos-x64`,
    `troupe-linux-arm64`, `troupe-linux-x64`, the macOS ones built and signed
-   on macOS), and adds their sums to `SHA256SUMS`. The
+   on macOS), adds their sums to `SHA256SUMS`, and publishes the release as
+   latest once every file is there. When a build failed or was cancelled, the
+   previous release stays latest: "Re-run failed jobs" finishes this one. The
    [maxgfr/tap](https://github.com/maxgfr/homebrew-tap) Homebrew formula
    installs them; its update workflow follows the releases daily;
 3. publishes the five images to GHCR for amd64 and arm64

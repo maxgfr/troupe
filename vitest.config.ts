@@ -16,7 +16,7 @@ export default defineConfig({
       "renderer/src/**/*.test.ts",
       "cli/src/**/*.test.ts",
       "site/*.test.ts",
-      "site/src/**/*.test.ts",
+      "site/src/**/*.test.{ts,tsx}",
       "scripts/live/*.test.ts",
     ],
     environment: "node",

@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 
 import { eq } from "drizzle-orm";
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   createBrowserAdapter,
@@ -14,9 +14,10 @@ import type { Db } from "~/server/db/types";
 import { createTestDb, type TestDb } from "~/test/db";
 import { seedFixture, type Fixture } from "~/test/fixture";
 import { installFakeLocks } from "./fake-locks";
-import { clearMediaFiles } from "../media";
+import { browserMedia, clearMediaFiles } from "../media";
 import { ingestBrowserRender, keepSettledRenders, settledBrowserJobs } from "./ingest";
 import { clearJobs, jobState, readJob, saveJob } from "./jobs";
+import { subscribeToUnkept, unkeptRenders } from "./unkept";
 
 // The browser edition's ingest against a real (PGlite) studio database:
 // inside the reconcile transaction it only records the render, from what the
@@ -145,6 +146,30 @@ describe("browser render ingest", () => {
     });
     await keepSettledRenders(t.db);
     expect(await mediaFiles()).toHaveLength(1);
+  });
+
+  it("tells the pages about a video there is no room for, and stores it once there is", async () => {
+    const gen = await launch();
+    await reconcile(t.db);
+    const [row] = await t.db.select().from(generations).where(eq(generations.id, gen.id));
+    const put = vi.spyOn(IDBObjectStore.prototype, "put").mockImplementation(() => {
+      throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+    });
+    const heard = vi.fn();
+    const stop = subscribeToUnkept(heard);
+    try {
+      await expect(keepSettledRenders(t.db)).rejects.toThrow("quota");
+      expect(unkeptRenders()).toEqual([{ url: browserMedia.urlFor(row!.outputAssetId!), full: true }]);
+      expect(heard).toHaveBeenCalledOnce();
+      expect((await readJob(gen.providerJobId!))?.video).toBeDefined();
+    } finally {
+      put.mockRestore();
+    }
+    await keepSettledRenders(t.db);
+    expect(unkeptRenders()).toEqual([]);
+    expect(heard).toHaveBeenCalledTimes(2);
+    expect((await mediaFiles()).map((file) => file.id)).toEqual([row!.outputAssetId!]);
+    stop();
   });
 
   it("forgets a failed render's job without keeping any file", async () => {

@@ -1,3 +1,4 @@
+import { useIsUnkept } from "~/app/_components/edition";
 import { ProviderWarning, SpotButton, StatusChip, fieldClass, panelClass } from "~/app/_components/ui";
 import { vttFromLines } from "~/app/_components/captions";
 import { formatCost } from "../projects/model-choice";
@@ -41,6 +42,7 @@ export function BenchmarkCompare({
   brief?: string | null;
   briefLines?: string[] | null;
 }) {
+  const isUnkept = useIsUnkept();
   return (
     <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-4">
       {entries.map((entry) => (
@@ -49,7 +51,7 @@ export function BenchmarkCompare({
             <p className="font-semibold">{entry.label ?? entry.modelKey}</p>
             <StatusChip status={entry.status} />
           </div>
-          {entry.outputAssetUrl ? (
+          {entry.outputAssetUrl && !isUnkept(entry.outputAssetUrl) ? (
             // Capped like the project page's player: a 9:16 render must not
             // fill a column 900 px tall.
             <video
@@ -72,7 +74,11 @@ export function BenchmarkCompare({
             </video>
           ) : (
             <div className="mt-3 flex aspect-video items-center justify-center rounded-xl bg-surface px-4 text-center text-xs text-muted">
-              {entry.status === "failed" ? "This render failed: its project's Video tab says why." : "Rendering…"}
+              {entry.status === "failed"
+                ? "This render failed: its project's Video tab says why."
+                : isUnkept(entry.outputAssetUrl)
+                  ? "The video is finished, but this browser has not stored it yet."
+                  : "Rendering…"}
             </div>
           )}
           <dl className="mt-3 space-y-1 font-mono text-xs tabular-nums text-muted">

@@ -38,6 +38,15 @@ export interface BrowserRendering {
   LaunchNote: ComponentType;
   // A render's live progress, in place of the timeline's generic bar.
   Progress: ComponentType<{ providerJobId: string }>;
+  // Finished renders whose video this browser has not stored (no room left).
+  unkept?: readonly UnkeptRender[];
+}
+
+export interface UnkeptRender {
+  // Where the video will be once it is stored.
+  url: string;
+  // Whether room is what lacks, as far as the browser says.
+  full: boolean;
 }
 
 // The browser edition's chat model, as the chat panel shows it.
@@ -94,6 +103,14 @@ export const EditionProvider = EditionContext.Provider;
 
 export function useEdition(): Edition {
   return useContext(EditionContext);
+}
+
+// Whether a finished render's video is not in this browser yet: its address
+// answers nothing, so no page may offer to play or download it.
+export function useIsUnkept(): (url: string | null | undefined) => boolean {
+  const edition = useEdition();
+  const unkept = edition.kind === "browser" ? edition.rendering?.unkept : undefined;
+  return (url) => Boolean(url && unkept?.some((render) => render.url === url));
 }
 
 // What only the self-hosted studio can do, said once, calmly, where the

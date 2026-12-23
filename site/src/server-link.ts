@@ -63,7 +63,9 @@ const forgetCatalogOnMutation: TRPCLink<AppRouter> =
 const RECONCILING = new Set(["generation.forProject", "benchmark.get"]);
 
 // Keeps the files of renders recorded by now-committed transactions, and
-// forgets their jobs (site/src/render/ingest.ts). Never throws.
+// forgets their jobs (site/src/render/ingest.ts). Never throws: a video there
+// is no room for is told to the pages (site/src/render/unkept.ts), and the
+// result of the call is still worth showing.
 export async function keepRecordedRenders(): Promise<void> {
   try {
     await keepSettledRenders((await browserDatabase()).db);

@@ -1,4 +1,4 @@
-import { useEdition } from "~/app/_components/edition";
+import { useEdition, useIsUnkept } from "~/app/_components/edition";
 import { DownloadIcon, FilmIcon, PlayIcon } from "~/app/_components/icons";
 import { VideoStill } from "~/app/_components/video-still";
 import { Button, ButtonLink, EmptyState, ProgressBar, StatusChip, buttonClass } from "~/app/_components/ui";
@@ -38,6 +38,8 @@ export interface GenerationRow {
 }
 
 export const TIMEOUT_MESSAGE = "The model did not finish before its time limit. Check it before retrying.";
+
+const NOT_STORED = "The video is finished, but this browser has not stored it yet: it cannot play here.";
 
 function failureMessage(g: GenerationRow): string | null {
   if (g.errorCode === "DOWNLOAD_RETRY") return "Saving the video — retrying the download.";
@@ -87,7 +89,7 @@ function RenderThumb({ g, playing }: { g: GenerationRow; playing: boolean }) {
 // the video large on the stage, glowing in the actor's hue, no card around
 // it; every render below is a row with its still, its state and its figures.
 export function GenerationTimeline({
-  generations,
+  generations: launched,
   projectId,
   projectTitle,
   onRelaunch,
@@ -102,6 +104,10 @@ export function GenerationTimeline({
 }) {
   const edition = useEdition();
   const rendering = edition.kind === "browser" ? edition.rendering : undefined;
+  const isUnkept = useIsUnkept();
+  // A video the browser has not stored has no address to play or download.
+  const unkept = new Set(launched.filter((g) => isUnkept(g.outputAssetUrl)).map((g) => g.id));
+  const generations = launched.map((g) => (unkept.has(g.id) ? { ...g, outputAssetUrl: null } : g));
   if (generations.length === 0) {
     return (
       <EmptyState
@@ -114,7 +120,7 @@ export function GenerationTimeline({
       />
     );
   }
-  const star = generations.find((g) => g.status === "completed");
+  const star = generations.find((g) => g.status === "completed" && !unkept.has(g.id));
   const fileName = (g: GenerationRow) =>
     renderFileName({ project: projectTitle, model: g.modelLabel ?? g.modelId, createdAt: g.createdAt });
   const glow = `0 30px 90px -30px oklch(0.55 0.13 ${glowHue ?? 250} / 0.55), var(--troupe-shadow-card)`;
@@ -163,7 +169,7 @@ export function GenerationTimeline({
         {/* Job progress is announced to assistive tech as it changes. */}
         <ul aria-live="polite" className="divide-y divide-line">
           {generations.map((g) => {
-            const failure = failureMessage(g);
+            const failure = unkept.has(g.id) ? NOT_STORED : failureMessage(g);
             const cost = g.costUsd == null ? null : Number(g.costUsd);
             const running = g.status === "in_progress" || g.status === "queued";
             return (

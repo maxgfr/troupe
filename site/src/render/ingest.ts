@@ -3,8 +3,10 @@ import { eq, inArray } from "drizzle-orm";
 import { generations, ingestRender, mediaAssets, type RenderIngestor } from "~/modules/generation";
 import type { Db } from "~/server/db/types";
 import { sha256Hex } from "~/server/shot-media-core";
-import { saveMediaFile } from "../media";
+import type { UnkeptRender } from "~/app/_components/edition";
+import { browserMedia, saveMediaFile } from "../media";
 import { knownJob, pruneJobs, type JobSettlement } from "./jobs";
+import { setUnkept } from "./unkept";
 
 // The browser edition's counterpart of persistProviderRender
 // (src/server/media/storage.ts), in two steps around the reconcile
@@ -111,10 +113,34 @@ export async function settledBrowserJobs(db: Db, jobIds: string[]): Promise<Map<
 }
 
 // After a reconciling call committed: keep the files of the renders it
-// recorded, then forget their jobs.
-export function keepSettledRenders(db: Db): Promise<void> {
-  return pruneJobs(
-    (ids) => settledBrowserJobs(db, ids),
-    ({ assetId, storagePath }, blob) => saveMediaFile({ id: assetId, storagePath, blob }),
-  );
+// recorded, then forget their jobs. One the browser has no room for stays
+// with its job, and the pages are told (./unkept.ts): the studio has it as
+// completed, but there is no video to show until a later call stores it.
+export async function keepSettledRenders(db: Db): Promise<void> {
+  const unkept: UnkeptRender[] = [];
+  let settled = false;
+  try {
+    await pruneJobs(
+      async (ids) => {
+        const settlements = await settledBrowserJobs(db, ids);
+        settled = true;
+        return settlements;
+      },
+      async ({ assetId, storagePath }, blob) => {
+        try {
+          await saveMediaFile({ id: assetId, storagePath, blob });
+        } catch (error) {
+          unkept.push({
+            url: browserMedia.urlFor(assetId),
+            full: error instanceof Error && error.name === "QuotaExceededError",
+          });
+          throw error;
+        }
+      },
+    );
+    settled = true;
+  } finally {
+    // A call that failed before trying says nothing about the files.
+    if (settled) setUnkept(unkept);
+  }
 }

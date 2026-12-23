@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { EditionProvider, type Edition, type LocalData } from "./_components/edition";
 import { formatBytes, LocalDataSettings } from "./_components/local-data";
+import { BenchmarkCompare } from "./(app)/benchmark/benchmark-compare";
 import { GenerationTimeline, type GenerationRow } from "./(app)/projects/[projectId]/generation-timeline";
 import { LaunchPanel } from "./(app)/projects/[projectId]/launch-panel";
 import type { ModelOptionView } from "./(app)/projects/model-choice";
@@ -41,6 +42,8 @@ const browser: Edition = {
     Progress: ({ providerJobId }) => <p>Progress of {providerJobId}</p>,
   },
 };
+
+const Nothing = () => null;
 
 function inBrowser(node: React.ReactNode) {
   return render(<EditionProvider value={browser}>{node}</EditionProvider>);
@@ -96,6 +99,33 @@ describe("rendering in the browser edition", () => {
     );
     expect(screen.queryByText(/Progress of/)).toBeNull();
     expect(container.querySelectorAll(".progress-glow")).toHaveLength(2);
+  });
+
+  it("offers no video that this browser has not stored, and says so", () => {
+    const done = row({ status: "completed", outputAssetUrl: "/app/media/a2" });
+    const older = row({ id: "g0", status: "completed", outputAssetUrl: "/app/media/a1" });
+    const full: Edition = {
+      kind: "browser",
+      data: localData(),
+      rendering: {
+        modelKey: "browser",
+        LaunchNote: Nothing,
+        Progress: Nothing,
+        unkept: [{ url: "/app/media/a2", full: true }],
+      },
+    };
+    const { container } = render(
+      <EditionProvider value={full}>
+        <GenerationTimeline projectId="p1" generations={[done, older]} />
+        <BenchmarkCompare
+          entries={[{ id: "e1", modelKey: "browser", status: "completed", outputAssetUrl: "/app/media/a2" }]}
+        />
+      </EditionProvider>,
+    );
+    expect(container.innerHTML).not.toContain("/app/media/a2");
+    expect(screen.getByLabelText(/^Latest completed render/).getAttribute("src")).toBe("/app/media/a1");
+    expect(screen.getAllByRole("link", { name: "Download MP4" })).toHaveLength(1);
+    expect(screen.getAllByText(/this browser has not stored it yet/)).toHaveLength(2);
   });
 
   it("invites a first render instead of promising one later", () => {

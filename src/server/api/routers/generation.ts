@@ -3,7 +3,13 @@ import { z } from "zod";
 import { createTRPCRouter, projectProcedure } from "~/server/api/trpc";
 import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
-import { generations, launchGeneration, listGenerationsForProject, reconcileDueJobs } from "~/modules/generation";
+import {
+  chosenAudio,
+  generations,
+  launchGeneration,
+  listGenerationsForProject,
+  reconcileDueJobs,
+} from "~/modules/generation";
 import { estimateCostUsd } from "~/modules/models";
 import { pickLaunchAdapter } from "./_adapters";
 import { assertGenerationInProject, assertScriptInProject } from "./_scope";
@@ -75,6 +81,7 @@ export const generationRouter = createTRPCRouter({
       tier: "draft",
       durationS: failed.durationS,
       resolution: failed.resolution,
+      audio: chosenAudio(adapter, failed.options),
       language: failed.language ?? undefined,
       timeoutS: model.timeoutS,
       estimatedCostUsd: estimateCostUsd(model, failed.durationS),

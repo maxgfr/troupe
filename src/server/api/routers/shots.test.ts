@@ -176,6 +176,24 @@ describe("shots router", () => {
     });
   });
 
+  it("relaunches a silent shot silent, and one left to the model with its sound", async () => {
+    for (const [i, [audio, again]] of (
+      [
+        [false, false],
+        [true, true],
+        [undefined, true],
+      ] as const
+    ).entries()) {
+      const [shot] = await caller().shots.launch({ workspaceId: fx.workspaceId, ...SHOT, audio });
+      await finishGeneration(db, shot!.id, { kind: "failed", errorCode: "X" });
+      await caller().shots.relaunch({ workspaceId: fx.workspaceId, generationId: shot!.id });
+      expect(model.calls[2 * i + 1]!.audio, String(audio)).toBe(again);
+    }
+    // The gallery knows the choice too, for Reuse.
+    const gallery = await caller().shots.list({ workspaceId: fx.workspaceId });
+    expect(gallery.filter((s) => (s.options as { audio?: boolean } | null)?.audio === false)).toHaveLength(2);
+  });
+
   it("fails a photo whose launch was cut short, so it can be deleted or relaunched", async () => {
     const projectId = await ensureShotsProject(db, fx.workspaceId);
     const row = {

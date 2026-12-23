@@ -329,6 +329,30 @@ describe("generation router", () => {
     expect(steady.calls).toHaveLength(1);
   });
 
+  it("relaunches a silent render silent", async () => {
+    const refusing = fakeAdapter({
+      modelKey: "silent",
+      createJob: async () => {
+        throw new Error("busy");
+      },
+    });
+    const steady = fakeAdapter({ modelKey: "silent" });
+    const failed = await testCaller({ db: t.db, userId: MEMBER, adapters: [refusing] }).generation.launchText({
+      projectId: fx.projectId,
+      scriptId: fx.scriptId,
+      modelKey: "silent",
+      durationS: 6,
+      resolution: "720p",
+      audio: false,
+    });
+    expect(failed.status).toBe("failed");
+    await testCaller({ db: t.db, userId: MEMBER, adapters: [steady] }).generation.relaunch({
+      projectId: fx.projectId,
+      generationId: failed.id,
+    });
+    expect(steady.calls.map((c) => c.audio)).toEqual([false]);
+  });
+
   it("relaunches a failed render once, and the timeline says it was relaunched", async () => {
     const flaky = fakeAdapter({
       modelKey: "once",

@@ -61,7 +61,8 @@ export const generations = createTable(
       .notNull()
       .default("video"),
     // A photo's or a voice clip's own settings ({ size }, { voice,
-    // instructions }); null for videos, whose settings have columns.
+    // instructions }). For a video, { audio } when sound was a choice and was
+    // made; its other settings have columns.
     options: d.jsonb().$type<Record<string, unknown>>(),
     createdAt: d.timestamp({ withTimezone: true }).defaultNow().notNull(),
     completedAt: d.timestamp({ withTimezone: true }),

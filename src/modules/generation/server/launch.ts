@@ -12,6 +12,7 @@ import {
   type CreateJobRequest,
   type JobActor,
   type JobScript,
+  type ModelCapabilities,
   type VideoProviderAdapter,
 } from "./adapter";
 import { generations } from "./schema";
@@ -33,6 +34,21 @@ export interface LaunchInput {
   language?: string;
   // The failed render this launch tries again.
   parentGenerationId?: string;
+}
+
+// Sound is a choice only on a model that offers one. It is kept with the
+// render, so trying it again asks for the same thing (chosenAudio).
+function audioChoice(caps: ModelCapabilities, audio: boolean | undefined): { options?: { audio: boolean } } {
+  return caps.audio === "optional" && audio !== undefined ? { options: { audio } } : {};
+}
+
+// The sound asked for when a video was launched; undefined for the model's
+// own default, and for renders launched before the choice was kept.
+export function chosenAudio(
+  adapter: VideoProviderAdapter,
+  options: Record<string, unknown> | null,
+): boolean | undefined {
+  return adapter.capabilities().audio === "optional" && typeof options?.audio === "boolean" ? options.audio : undefined;
 }
 
 // How a video model is told what the actor looks like.
@@ -131,6 +147,7 @@ export async function prepareGeneration(db: Db, input: LaunchInput) {
       resolution: input.resolution,
       language: input.language,
       ...(input.parentGenerationId ? { parentGenerationId: input.parentGenerationId } : {}),
+      ...audioChoice(caps, input.audio),
       ...(input.estimatedCostUsd != null
         ? { costUsd: String(input.estimatedCostUsd), costSource: "estimate" as const }
         : {}),
@@ -274,6 +291,7 @@ export async function prepareShot(db: Db, input: ShotInput) {
       durationS: input.durationS,
       resolution: input.resolution,
       ...(input.parentGenerationId ? { parentGenerationId: input.parentGenerationId } : {}),
+      ...audioChoice(caps, input.audio),
       ...(input.estimatedCostUsd != null
         ? { costUsd: String(input.estimatedCostUsd), costSource: "estimate" as const }
         : {}),

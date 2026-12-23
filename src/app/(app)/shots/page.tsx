@@ -379,6 +379,7 @@ function ShotsStudio({ workspaceId }: { workspaceId: string }) {
     }
     rememberMedia({ medium: "video" });
     const target = offered.find((m) => m.key === shot.modelKey);
+    const { audio } = (shot.options ?? {}) as { audio?: boolean };
     remember({
       text: shot.prompt,
       // The stored text already describes the actor it was made with.
@@ -392,6 +393,7 @@ function ShotsStudio({ workspaceId }: { workspaceId: string }) {
                 aspectRatio: shot.aspectRatio,
                 durationS: shot.durationS,
                 resolution: shot.resolution,
+                ...(typeof audio === "boolean" ? { audio } : {}),
               },
             },
           }

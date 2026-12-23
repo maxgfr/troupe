@@ -3,7 +3,15 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { createTRPCRouter, workspaceProcedure } from "~/server/api/trpc";
-import { AdapterError, generations, launchShot, prepareShot, reconcileDueJobs, shotActor } from "~/modules/generation";
+import {
+  AdapterError,
+  chosenAudio,
+  generations,
+  launchShot,
+  prepareShot,
+  reconcileDueJobs,
+  shotActor,
+} from "~/modules/generation";
 import { estimateCostUsd, estimateMediaUsd, type Medium, type ResolvedModel } from "~/modules/models";
 import type { Db } from "~/server/db/types";
 import { loadMediaModels, mediaApiKey } from "~/server/media-catalog";
@@ -382,6 +390,7 @@ export const shotsRouter = createTRPCRouter({
       aspectRatio: failed.aspectRatio,
       durationS: failed.durationS,
       resolution: failed.resolution,
+      audio: chosenAudio(adapter, failed.options),
       timeoutS: model.timeoutS,
       estimatedCostUsd: estimateCostUsd(model, failed.durationS),
       parentGenerationId: failed.id,

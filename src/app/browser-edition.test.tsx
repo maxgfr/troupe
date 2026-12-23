@@ -183,7 +183,12 @@ describe("the browser edition's data in Settings", () => {
     try {
       render(<LocalDataSettings data={data} />);
       fireEvent.click(screen.getByRole("button", { name: "Export data" }));
-      expect(await screen.findByText("Saved troupe-backup-2026-10-05-0945.tar (1 bytes).")).toBeDefined();
+      // Only what the page knows: the browser may still be asking where to
+      // save it, and the visitor may cancel.
+      const note = await screen.findByText(
+        /^Download started: troupe-backup-2026-10-05-0945\.tar \(1 bytes\)\. Check that the file is in your downloads/,
+      );
+      expect(note.textContent).not.toMatch(/saved/i);
       expect(data.exportBackup).toHaveBeenCalledOnce();
       expect(saved).toEqual([{ href: "blob:backup", download: "troupe-backup-2026-10-05-0945.tar" }]);
     } finally {
@@ -230,7 +235,7 @@ describe("the browser edition's data in Settings", () => {
         target: { files: [new File(["x"], "b.tar")] },
       });
       fireEvent.click(await screen.findByRole("button", { name: "Export what is here first" }));
-      expect(await screen.findByText(/^Saved troupe-backup-/)).toBeDefined();
+      expect(await screen.findByText(/^Download started: troupe-backup-.*Check that the file/)).toBeDefined();
       expect(click).toHaveBeenCalledOnce();
       // The question is still there, and nothing has been replaced yet.
       expect(screen.getByRole("alertdialog")).toBeDefined();

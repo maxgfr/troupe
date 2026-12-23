@@ -188,7 +188,11 @@ function BackupRow({ data }: { data: LocalData }) {
     try {
       const { blob, filename } = await data.exportBackup();
       save(blob, filename);
-      setExported(`Saved ${filename} (${formatBytes(blob.size)}).`);
+      // The page hands the file to the browser and never learns whether it was
+      // saved: a prompt can be cancelled, a disk full.
+      setExported(
+        `Download started: ${filename} (${formatBytes(blob.size)}). Check that the file is in your downloads, with that size, before you replace or delete anything here.`,
+      );
     } catch (cause) {
       setError(message(cause, "The backup could not be made."));
     } finally {

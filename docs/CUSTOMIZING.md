@@ -292,7 +292,7 @@ Read when the site is built (`pnpm site:build`, the `web` image). Details in
 | Variable | Default | What it does |
 |---|---|---|
 | `VITE_BASE` | `/troupe/` | The URL path the site lives under; `/` for a domain of its own. |
-| `VITE_SITE_URL` | `https://maxgfr.github.io/troupe/` | Where it is published: canonical link and social preview. |
+| `VITE_SITE_URL` | `https://troupe.maxgfr.fr/` | Where it is published: canonical link and social preview. |
 | `VITE_REPO_URL` | `https://github.com/maxgfr/troupe` | The repository the landing page links to. |
 | `VITE_PORTRAITS_DIR` | `public/actors` | The actors' pictures copied into the site. |
 | `VITE_KOKORO_MODEL` | `onnx-community/Kokoro-82M-v1.0-ONNX` | The Kokoro export on the Hugging Face Hub. |

@@ -43,8 +43,9 @@ branches to patch.
 - **The browser edition** has no server of its own: projects and renders
   stay in the visitor's browser. An OpenRouter key is optional: it is sealed
   in this browser and sent to OpenRouter only. The key that seals it sits in the
-  same browser, so it does not stop a script running on `maxgfr.github.io`,
-  which other sites share, nor someone who copies the browser profile. The
+  same browser, so it does not stop a script running on the site's own address
+  (`troupe.maxgfr.fr`; a key saved at the old one, `maxgfr.github.io`, is still
+  there, and other sites share it), nor someone who copies the browser profile. The
   edition sends nothing to Troupe; it downloads models from Hugging Face and
   the chat's WebGPU library from GitHub.
 

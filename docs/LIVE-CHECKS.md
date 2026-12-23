@@ -96,7 +96,7 @@ included ($0.30); a photo of an actor in a scene from their portrait
 (a fraction of a cent an answer); and `pnpm site:test:openrouter`, passed. Each
 video was probed with `ffprobe`, looked at frame by frame and its speech
 transcribed back word for word. The three videos are on
-[the landing page](https://maxgfr.github.io/troupe/#examples).
+[the landing page](https://troupe.maxgfr.fr/#examples).
 
 On 2026-10-05, on an Apple M5 with 16 GB, with no Google, fal.ai or Anthropic
 key available: the free checks returned the expected refusals for invalid

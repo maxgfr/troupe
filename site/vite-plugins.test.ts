@@ -341,7 +341,7 @@ describe("landing page", () => {
 describe("landing page settings", () => {
   it("defaults to the project's own addresses", () => {
     expect(parseLandingConfig({})).toEqual({
-      siteUrl: "https://maxgfr.github.io/troupe/",
+      siteUrl: "https://troupe.maxgfr.fr/",
       repoUrl: "https://github.com/maxgfr/troupe",
     });
   });

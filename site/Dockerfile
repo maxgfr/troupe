@@ -4,8 +4,8 @@
 #
 #   docker compose up -d --build web      # http://localhost:3101/troupe/
 #
-# The site is served under TROUPE_WEB_BASE (default /troupe/, as on GitHub
-# Pages): a build argument, since the path is written into the bundle. The
+# The site is served under TROUPE_WEB_BASE (default /troupe/): a build
+# argument, since the path is written into the bundle. The
 # site's other settings (site/.env.example) are read from site/.env when the
 # file exists, or from VITE_* build arguments passed through the environment.
 

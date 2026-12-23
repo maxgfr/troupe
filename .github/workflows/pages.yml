@@ -29,7 +29,10 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # At the root of its own domain, https://troupe.maxgfr.fr/.
       - run: pnpm site:build
+        env:
+          VITE_BASE: /
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

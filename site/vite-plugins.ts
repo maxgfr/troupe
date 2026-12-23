@@ -242,9 +242,9 @@ export function actorPictures({ base, dir }: { base: string; dir: string }): Plu
   };
 }
 
-// Where the site is served from: /troupe/ on GitHub Pages, anything else
-// when self-hosted (VITE_BASE, site/.env.example; the `web` Docker image's
-// TROUPE_WEB_BASE). Always starts and ends with a slash.
+// Where the site is served from: /troupe/, or another path (VITE_BASE,
+// site/.env.example; the `web` Docker image's TROUPE_WEB_BASE), such as / on
+// a domain of its own. Always starts and ends with a slash.
 export function parseBasePath(raw: string | undefined): string {
   const value = raw?.trim();
   if (!value) return "/troupe/";
@@ -276,7 +276,7 @@ function absoluteUrl(name: string, value: string): URL {
 }
 
 export function parseLandingConfig(env: Record<string, string | undefined>): LandingConfig {
-  const site = absoluteUrl("VITE_SITE_URL", env.VITE_SITE_URL || "https://maxgfr.github.io/troupe/");
+  const site = absoluteUrl("VITE_SITE_URL", env.VITE_SITE_URL || "https://troupe.maxgfr.fr/");
   const repo = absoluteUrl("VITE_REPO_URL", env.VITE_REPO_URL || "https://github.com/maxgfr/troupe");
   return { siteUrl: site.href.endsWith("/") ? site.href : `${site.href}/`, repoUrl: repo.href.replace(/\/+$/, "") };
 }

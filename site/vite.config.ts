@@ -24,8 +24,9 @@ import {
 } from "./vite-plugins";
 
 // The browser edition: the studio's own pages and tRPC router, running in the
-// browser on PGlite. Served from https://<user>.github.io/troupe/: the landing
-// page at /troupe/, the app at /troupe/app/* (another path with VITE_BASE).
+// browser on PGlite: the landing page at /troupe/, the app at /troupe/app/*,
+// or another path with VITE_BASE. https://troupe.maxgfr.fr/ is built with
+// VITE_BASE=/ (.github/workflows/pages.yml).
 const REPO = resolve(import.meta.dirname, "..");
 const SITE = import.meta.dirname;
 

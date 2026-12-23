@@ -47,7 +47,7 @@ function withDataLock<T>(run: () => Promise<T>): Promise<T> {
 
 // What was written in the studio and kept in localStorage: the assistant's
 // conversations (one per workspace) and the drafts of the Shots composers.
-// Only these keys, by name: the origin is shared with other sites. The theme
+// Only these keys, by name: other sites can share the origin (a github.io one). The theme
 // and the dismissed note are choices about the display, and stay.
 function forgetWriting() {
   let keys: string[];

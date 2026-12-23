@@ -5,11 +5,12 @@ Troupe comes in two editions with the same pages and the same tRPC router:
 - the **self-hosted studio**: Docker or a server, with your API keys and
   model servers ([SELF-HOSTING.md](SELF-HOSTING.md));
 - the **browser edition**: a static site for GitHub Pages
-  (published at <https://maxgfr.github.io/troupe/>), where everything runs and
+  (published at <https://troupe.maxgfr.fr/>), where everything runs and
   stays in the visitor's browser.
 
 `site/` builds the browser edition for GitHub Pages: the landing page at
-`/troupe/` and the app at `/troupe/app/`. There is no server. The pages from
+`/troupe/` and the app at `/troupe/app/`, or `/` and `/app/` with
+`VITE_BASE=/`, as on troupe.maxgfr.fr. There is no server. The pages from
 `src/app/(app)` and the full tRPC router run in the browser, on Postgres
 compiled to WebAssembly ([PGlite](https://pglite.dev)) and kept in IndexedDB.
 
@@ -199,7 +200,7 @@ environment). The build checks them and stops on a bad value.
 | `VITE_SCENE_HUE` | each actor's own | one hue, 0 to 359, for every actor's card and captions, as the local renderer's `SCENE_HUE` |
 | `VITE_SCENE_FONT_URL` | Geist | a font file drawn instead: a path under the site's base (a file added to `site/public`) or an `https://` URL ([CUSTOMIZING.md](CUSTOMIZING.md#the-video-scene)) |
 | `VITE_PORTRAITS_DIR` | `public/actors` | the actors' pictures copied to `/troupe/actors/`, a folder laid out like `public/actors` ([ACTORS.md](ACTORS.md)) |
-| `VITE_SITE_URL` | `https://maxgfr.github.io/troupe/` | where the site is published: the landing page's canonical link and social preview |
+| `VITE_SITE_URL` | `https://troupe.maxgfr.fr/` | where the site is published: the landing page's canonical link and social preview |
 | `VITE_REPO_URL` | `https://github.com/maxgfr/troupe` | the repository the landing page's docs and source links point at |
 
 ### Testing a render
@@ -337,16 +338,23 @@ CI (`.github/workflows/ci.yml`, the `site-smoke` job) builds and tests the
 browser edition on every pull request and push to `main`.
 `.github/workflows/pages.yml` deploys it to GitHub Pages on every push to
 `main`, or by hand from the Actions tab ("Run workflow"; enable Pages with
-"GitHub Actions" as the source first). Pages sends no headers of its own, so
+"GitHub Actions" as the source first). It builds with `VITE_BASE=/`, for a
+domain of its own; a fork published at `<user>.github.io/<repository>/` sets
+that path there. Pages sends no headers of its own, so
 each page carries its Content-Security-Policy in a `<meta>` tag (the policy
 nginx sends below, without `frame-ancestors`, which a `<meta>` cannot set).
 The built site also ships its licenses at `<base>licenses/`: Troupe's, the
 third-party notices and the GNU GPL's text.
 
-Every project site of an account shares one origin (`maxgfr.github.io`), and
+Every project site of an account shares one origin (`<user>.github.io`), and
 with it the browser storage the studio keeps its projects in and its service
 worker's scope rules: publish the browser edition from a fork under its own
 account or domain, not next to sites you do not trust.
+
+The site was at `maxgfr.github.io/troupe/` before it had its own domain. A
+browser keeps the data of each address apart: `/move.html`
+(`site/public/move.html`) copies the studio of the old address into the new
+one, inside the browser.
 
 ### With Docker
 

@@ -7,7 +7,7 @@ ComfyUI, or a renderer that voices and captions it on the CPU. One OpenRouter
 key is enough for actors, talking videos, photos and the chat, in your browser
 or on your server. No account, subscription or credits. MIT licensed.
 
-**[Open Troupe in your browser](https://maxgfr.github.io/troupe/)** ·
+**[Open Troupe in your browser](https://troupe.maxgfr.fr/)** ·
 [Watch the tour](site/public/tour/troupe-tour.mp4) ·
 [Run the whole studio with Docker](#the-whole-studio-with-docker) ·
 [Docs](#docs)
@@ -122,7 +122,7 @@ next.
 
 ### In your browser
 
-Open **<https://maxgfr.github.io/troupe/>**. The browser edition is the same
+Open **<https://troupe.maxgfr.fr/>**. The browser edition is the same
 studio as a static site: projects, renders, the chat and the library stay in
 that browser, and Settings exports a backup you can import elsewhere. Rendering
 needs a recent Chrome or Edge; the chat also needs WebGPU. Cloud models and
@@ -172,9 +172,9 @@ pnpm install
 pnpm site:build && pnpm site:preview
 ```
 
-Open <http://localhost:4173/troupe/>. It is the build published at
-maxgfr.github.io; the Docker stack serves it too, at
-<http://localhost:3101/troupe/>.
+Open <http://localhost:4173/troupe/>. It is the site published at
+troupe.maxgfr.fr, there at the root of its domain (`VITE_BASE=/`); the Docker
+stack serves it too, at <http://localhost:3101/troupe/>.
 
 ### From source, for development
 
@@ -285,7 +285,7 @@ all, every test included):
   portrait and voiced the line ($0.30); Grok Imagine rendered a 1 s shot of an
   actor in the browser edition. Each video was probed, looked at, and its
   speech transcribed back word for word. They are on
-  [the landing page](https://maxgfr.github.io/troupe/#examples).
+  [the landing page](https://troupe.maxgfr.fr/#examples).
 - **A photo of an actor in a scene**, drawn from their portrait ($0.009).
 - **The script chat and the assistant on OpenRouter**, in both editions:
   `site/tests/openrouter.spec.ts` saves the key in Chrome, makes an actor,
@@ -385,7 +385,7 @@ it builds on carry the GNU GPL, and you should know where:
 - The browser edition and the local renderer include eSpeak NG (GPL version
   3 or later), compiled to WebAssembly inside kokoro-js's phonemizer. A built
   browser edition (`site/dist`, the `troupe-web` image, the site at
-  maxgfr.github.io) or renderer (`troupe-renderer`) is distributed as a whole
+  troupe.maxgfr.fr) or renderer (`troupe-renderer`) is distributed as a whole
   under the GPL version 3 or later, with this repository as its source;
   Troupe's own files stay MIT.
 - The studio's image ships yt-dlp's self-contained build, which bundles GNU

@@ -1,8 +1,9 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { proposalJsonSchema, type ChatTurn } from "~/modules/chat";
 import { json, startServer } from "~/test/local-server";
 import { createAnthropicChat, testAnthropic } from "./anthropic";
+import { CLAUDE_MODELS } from "./claude-models";
 
 // A stand-in for api.anthropic.com: the real SDK, over real HTTP, never a
 // real key or a paid call.
@@ -73,6 +74,28 @@ describe("Claude provider", () => {
     expect(body).not.toHaveProperty("tool_choice");
   });
 
+  it("sends the key as a bearer token to Anthropic itself, and as x-api-key only to a gateway", async () => {
+    // Every other request here goes to another address, as through a gateway.
+    const sent: Headers[] = [];
+    vi.stubEnv("ANTHROPIC_BASE_URL", undefined);
+    vi.stubGlobal("fetch", async (url: string | URL | Request, init?: RequestInit) => {
+      expect(new URL(url instanceof Request ? url.url : url).hostname).toBe("api.anthropic.com");
+      sent.push(new Headers(init?.headers));
+      return Response.json({ type: "model", id: "claude-opus-5-5", display_name: "Claude Opus 5.5" });
+    });
+    try {
+      const report = await testAnthropic({ apiKey: "sk-ant-test", model: "claude-opus-5-5", timeoutMs: 5000 });
+      expect(report.ok).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
+    expect(sent.map((h) => [h.get("authorization"), h.get("x-api-key")])).toEqual([["Bearer sk-ant-test", null]]);
+    await testAnthropic({ apiKey: "sk-ant-test", model: "claude-opus-5-5", timeoutMs: 5000, baseURL: server.url });
+    const { headers } = server.requests.at(-1)!;
+    expect([headers.authorization, headers["x-api-key"]]).toEqual([undefined, "sk-ant-test"]);
+  });
+
   it("explains a refused key, a refusal and an unknown model", async () => {
     const chat = createAnthropicChat({
       apiKey: "sk-ant-bad",
@@ -106,14 +129,13 @@ describe("Claude provider", () => {
 // What each model is sent: the capability table in claude-models.ts, checked
 // on the request bodies the fake API receives.
 describe("Claude request per model", () => {
-  async function bodyFor(model: string, temperature?: number, serverFallback?: boolean) {
+  async function bodyFor(model: string, serverFallback?: boolean) {
     reply = { status: 200, body: message(JSON.stringify(answer)) };
     await createAnthropicChat({
       apiKey: "sk-ant-test",
       model,
       timeoutMs: 5000,
       baseURL: server.url,
-      temperature,
       serverFallback,
     }).propose(turns, { schema });
     const request = server.requests.at(-1)!;
@@ -121,10 +143,9 @@ describe("Claude request per model", () => {
   }
   const format = { type: "json_schema", schema: expect.objectContaining({ required: ["summary", "lines", "actor"] }) };
 
-  it("claude-opus-5-5: structured output, low effort and the server-side fallback, never a temperature", async () => {
-    const { body, beta } = await bodyFor("claude-opus-5-5", 0.7);
+  it("claude-opus-5-5: structured output, low effort and the server-side fallback", async () => {
+    const { body, beta } = await bodyFor("claude-opus-5-5");
     expect(body).toMatchObject({ output_config: { format, effort: "low" }, fallbacks: "default" });
-    expect(body).not.toHaveProperty("temperature");
     expect(beta).toContain("server-side-fallback-2026-07-01");
   });
 
@@ -139,43 +160,45 @@ describe("Claude request per model", () => {
   });
 
   it("no fallback beta when the server-side fallback is turned off (a gateway in between)", async () => {
-    const { body, beta } = await bodyFor("claude-opus-5-5", undefined, false);
+    const { body, beta } = await bodyFor("claude-opus-5-5", false);
     expect(body).not.toHaveProperty("fallbacks");
     expect(beta ?? "").not.toContain("server-side-fallback");
     expect(body.output_config).toMatchObject({ effort: "low" });
   });
 
-  it("claude-opus-4-8: structured output and low effort, no fallback beta, and no temperature even when one is set", async () => {
-    const { body, beta } = await bodyFor("claude-opus-4-8", 0.7);
+  it("claude-opus-4-8: structured output and low effort, no fallback beta", async () => {
+    const { body, beta } = await bodyFor("claude-opus-4-8");
     expect(body.output_config).toEqual({ format, effort: "low" });
-    expect(body).not.toHaveProperty("temperature");
     expect(body).not.toHaveProperty("fallbacks");
     expect(beta ?? "").not.toContain("server-side-fallback");
   });
 
-  it("claude-haiku-4-5: structured output and the temperature, held to Claude's 0–1, without effort", async () => {
-    const { body } = await bodyFor("claude-haiku-4-5", 1.5);
+  it("claude-haiku-4-5: structured output, without effort", async () => {
+    const { body } = await bodyFor("claude-haiku-4-5");
     expect(body.output_config).toEqual({ format });
-    expect(body.temperature).toBe(1);
     expect(body).not.toHaveProperty("fallbacks");
-    expect((await bodyFor("claude-haiku-4-5")).body).not.toHaveProperty("temperature");
   });
 
-  it("claude-opus-4-6: low effort and a temperature, and the schema in the prompt since it has no structured output", async () => {
-    const { body } = await bodyFor("claude-opus-4-6", 0.3);
+  it("claude-opus-4-6: low effort, and the schema in the prompt since it has no structured output", async () => {
+    const { body } = await bodyFor("claude-opus-4-6");
     expect(body.output_config).toEqual({ effort: "low" });
-    expect(body.temperature).toBe(0.3);
     expect(body.system).toContain("You write scripts.");
     expect(body.system).toContain('"required":["summary","lines","actor"]');
   });
 
   it("an unknown id: nothing that could be refused, the schema in the prompt", async () => {
-    const { body, beta } = await bodyFor("claude-future-9", 0.5);
+    const { body, beta } = await bodyFor("claude-future-9");
     expect(body).not.toHaveProperty("output_config");
-    expect(body).not.toHaveProperty("temperature");
     expect(body).not.toHaveProperty("fallbacks");
     expect(beta ?? "").not.toContain("server-side-fallback");
     expect(body.system).toContain('"required":["summary","lines","actor"]');
     expect(body.model).toBe("claude-future-9");
+  });
+
+  it("no model is sent a sampling setting: the API refuses them all", async () => {
+    for (const model of [...Object.keys(CLAUDE_MODELS), "claude-future-9"]) {
+      const { body } = await bodyFor(model);
+      for (const setting of ["temperature", "top_p", "top_k"]) expect(body, model).not.toHaveProperty(setting);
+    }
   });
 });

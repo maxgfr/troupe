@@ -169,7 +169,7 @@ in `.env`: `docker-compose.yml` passes each one on to the `app` service.
 | `TROUPE_CHAT_WORDS_PER_SECOND` | `2.5` | The word budget: clip seconds × this rate (1 to 5). |
 | `TROUPE_CHAT_TIMEOUT_S` | `180` | How long one answer may take (10 to 1800). |
 | `TROUPE_CHAT_SEND_TIMEOUT_S` | `300` | How long one request may take in all, its retry included (30 to 3600). |
-| `TROUPE_CHAT_TEMPERATURE` | Ollama `0.4`, Claude its own | Sampling temperature, 0 to 2. |
+| `TROUPE_CHAT_TEMPERATURE` | Ollama `0.4` | Sampling temperature, 0 to 2, for Ollama and OpenRouter; Claude takes none. |
 | `TROUPE_CHAT_HISTORY_TURNS` | `6` | Earlier turns sent with each request (0 to 20). |
 | `TROUPE_CHAT_ANTHROPIC_FALLBACK` | `auto` | Anthropic's server-side fallback: `auto`, `on` or `off` ([SCRIPT-CHAT.md](SCRIPT-CHAT.md#settings)). |
 | `TROUPE_LIBRARY` | `1` | `0` turns the inspiration library off. |

@@ -111,7 +111,7 @@ use the defaults below.
 | `TROUPE_CHAT_WORDS_PER_SECOND` | `2.5` | the word budget's rate, 1 to 5 |
 | `TROUPE_CHAT_TIMEOUT_S` | `180` | how long one answer may take |
 | `TROUPE_CHAT_SEND_TIMEOUT_S` | `300` | how long one request may take in all, its answer and the retry when the first answer is not a usable script; past it the model is stopped, nothing is stored, and the chat says "took longer than N s … Try again, perhaps in fewer words". The browser edition allows 15 minutes, which covers loading its model the first time. A usable script written before the limit (only longer than the clip) is kept. |
-| `TROUPE_CHAT_TEMPERATURE` | Ollama `0.4`, Claude its own | sampling temperature, 0 to 2 for Ollama; Claude takes 0 to 1 (a higher value is sent as 1), and only the models marked below accept one |
+| `TROUPE_CHAT_TEMPERATURE` | Ollama `0.4` | sampling temperature, 0 to 2, for Ollama and OpenRouter; Claude is never sent one, since Anthropic's API no longer takes it |
 | `TROUPE_CHAT_HISTORY_TURNS` | `6` | earlier turns sent with each request, 0 to 20 |
 | `TROUPE_CHAT_ANTHROPIC_FALLBACK` | `auto` | the server-side fallback below (`fallbacks: "default"`, beta `server-side-fallback-2026-07-01`): `auto` sends it only when requests go to `api.anthropic.com` (no `ANTHROPIC_BASE_URL`, or that one), since a gateway may refuse the beta; `on` or `off` decides for any address |
 
@@ -139,20 +139,21 @@ too: 331 tokens for 8 s, 515 for 20 s, 1,120 for 60 s.
 
 ### What each Claude model is sent
 
-From Anthropic's API reference. The newer models reject sampling settings
-with a 400, so the chat never sends them a temperature, whatever
-`TROUPE_CHAT_TEMPERATURE` says.
+From Anthropic's API reference. The API refuses sampling settings on every
+model (since its version 2026-10-21), so the chat never sends a temperature,
+whatever `TROUPE_CHAT_TEMPERATURE` says. The key goes to Anthropic as a bearer
+token, and to another `ANTHROPIC_BASE_URL` in the `x-api-key` header.
 
-| Model | Structured output | Effort `low` | Server-side fallback | Temperature |
-|---|---|---|---|---|
-| `claude-opus-5-5`, `claude-opus-5`, `claude-sonnet-5-5`, `claude-fable-5-1`, `claude-fable-5`, `claude-mythos-5-1` | yes | yes | yes | no |
-| `claude-mythos-5` (no safety classifiers, so nothing to fall back from), `claude-sonnet-5`, `claude-opus-4-8` | yes | yes | no | no |
-| `claude-opus-4-7` | no | yes | no | no |
-| `claude-opus-4-6`, `claude-sonnet-4-6` | no | yes | no | yes |
-| `claude-opus-4-5`, `claude-opus-4-5-20251101` | yes | yes | no | yes |
-| `claude-haiku-4-5`, `claude-haiku-4-5-20251001` | yes | no | no | yes |
-| `claude-sonnet-4-5`, `claude-sonnet-4-5-20250929` | no | no | no | yes |
-| any other id | no | no | no | no |
+| Model | Structured output | Effort `low` | Server-side fallback |
+|---|---|---|---|
+| `claude-opus-5-5`, `claude-opus-5`, `claude-sonnet-5-5`, `claude-fable-5-1`, `claude-fable-5`, `claude-mythos-5-1` | yes | yes | yes |
+| `claude-mythos-5` (no safety classifiers, so nothing to fall back from), `claude-sonnet-5`, `claude-opus-4-8` | yes | yes | no |
+| `claude-opus-4-7` | no | yes | no |
+| `claude-opus-4-6`, `claude-sonnet-4-6` | no | yes | no |
+| `claude-opus-4-5`, `claude-opus-4-5-20251101` | yes | yes | no |
+| `claude-haiku-4-5`, `claude-haiku-4-5-20251001` | yes | no | no |
+| `claude-sonnet-4-5`, `claude-sonnet-4-5-20250929` | no | no | no |
+| any other id | no | no | no |
 
 The current models have no dated ids; the older ones answer to their alias
 and to their dated id alike. Without structured output the JSON schema goes

@@ -10,7 +10,7 @@ import {
 import type { Db } from "~/server/db/types";
 import { readCredentials } from "~/server/settings/providers";
 import { checkLocalUrl } from "~/server/settings/urls";
-import { createAnthropicChat, DEFAULT_ANTHROPIC_MODEL, testAnthropic } from "./anthropic";
+import { createAnthropicChat, DEFAULT_ANTHROPIC_MODEL, isAnthropicApi, testAnthropic } from "./anthropic";
 import { createOllamaChat, testOllama } from "./ollama";
 import { createOpenRouterChat, DEFAULT_OPENROUTER_CHAT_MODEL, testOpenRouter } from "./openrouter";
 
@@ -35,7 +35,7 @@ export interface ChatEnvironment {
   timeoutMs: number;
   // One request in all, its answer and its retry together.
   sendTimeoutMs: number;
-  // Null: each provider's default (Ollama 0.4, Claude its own).
+  // For Ollama and OpenRouter; Claude takes none. Null: the provider's default (Ollama 0.4).
   temperature: number | null;
   historyTurns: number;
   // The Claude models' server-side fallback (fallbacks: "default"): "auto"
@@ -77,13 +77,7 @@ export function anthropicFallbackAllowed(
   mode: ChatEnvironment["anthropicFallback"],
   baseURL: string | undefined,
 ): boolean {
-  if (mode !== "auto") return mode === "on";
-  if (!baseURL?.trim()) return true;
-  try {
-    return new URL(baseURL).hostname === "api.anthropic.com";
-  } catch {
-    return false;
-  }
+  return mode === "auto" ? isAnthropicApi(baseURL) : mode === "on";
 }
 
 const LABELS: Record<ChatProviderId, string> = {
@@ -160,7 +154,6 @@ export function createServerChat(db: Db, options: ServerChatOptions = {}): ChatB
           model: modelId,
           timeoutMs: env.timeoutMs,
           baseURL: options.anthropicBaseURL,
-          temperature: env.temperature,
           serverFallback: anthropicFallbackAllowed(
             env.anthropicFallback,
             options.anthropicBaseURL ?? source.ANTHROPIC_BASE_URL,

@@ -118,6 +118,25 @@ describe("render jobs", () => {
     expect(await readJob("running")).toBeDefined();
   });
 
+  it("keeps the other files when one does not fit, and that one's job", async () => {
+    for (const id of ["a-large", "b-small"])
+      await saveJob(record(id, { status: "succeeded", video: new Blob([id]) }));
+    const kept: string[] = [];
+    await expect(
+      pruneJobs(
+        async (ids) =>
+          new Map(ids.map((id) => [id, { state: "settled", file: { assetId: id, storagePath: `renders/${id}.mp4` } }])),
+        async ({ assetId }) => {
+          if (assetId === "a-large") throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+          kept.push(assetId);
+        },
+      ),
+    ).rejects.toThrow("quota");
+    expect(kept).toEqual(["b-small"]);
+    expect((await readJob("a-large"))?.video).toBeDefined();
+    expect(await readJob("b-small")).toBeUndefined();
+  });
+
   it("remembers the jobs it last read, for the ingest, and forgets them with the job", async () => {
     await saveJob(record("seen", { status: "succeeded", checksum: "abc" }));
     expect(knownJob("seen")).toBeUndefined();

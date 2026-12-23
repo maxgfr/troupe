@@ -23,11 +23,14 @@ vi.mock("./probe", () => ({
 // The outcomes whose write to IndexedDB has finished, in order: the release
 // hook reads it synchronously, so a lock let go before the write is caught.
 const written = vi.hoisted(() => new Set<string>());
+// A browser with no room for a video, while a few words still fit.
+const storage = vi.hoisted(() => ({ full: false }));
 vi.mock("./jobs", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./jobs")>();
   return {
     ...actual,
     updateJob: async (...args: Parameters<typeof actual.updateJob>) => {
+      if (storage.full && args[1].video) throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
       const result = await actual.updateJob(...args);
       const status = args[1].status;
       if (status === "succeeded" || status === "failed") written.add(args[0]);
@@ -87,6 +90,7 @@ beforeEach(async () => {
     atRelease = readJob(id);
   };
   probe.fail = false;
+  storage.full = false;
   await clearJobs();
 });
 
@@ -140,6 +144,17 @@ describe("browser renderer (page side)", () => {
       detail: "This browser cannot play the video it rendered.",
     });
     expect((await readJob(id))?.video).toBeUndefined();
+  });
+
+  it("says there is no room for the video, rather than that its tab was closed", async () => {
+    storage.full = true;
+    const id = await runner.browserRenderer.start(job);
+    FakeWorker.last!.emit({ type: "done", jobId: id, video: new Blob(["mp4"]) });
+    await settled();
+    expect(await runner.browserRenderer.state(id)).toEqual({
+      status: "failed",
+      detail: expect.stringMatching(/no room left for the video/),
+    });
   });
 
   it("fails every render the worker held when it dies", async () => {

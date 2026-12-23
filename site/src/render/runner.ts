@@ -63,11 +63,25 @@ type Outcome =
   | { status: "succeeded"; video: Blob; probe: JobRecord["probe"]; checksum: string }
   | { status: "failed"; detail: string };
 
+// The render worked, but the browser would not keep its video.
+function notKept(error: unknown): Outcome {
+  const detail =
+    error instanceof Error && error.name === "QuotaExceededError"
+      ? "This browser has no room left for the video. Free some space, in Settings or on this device, then relaunch it."
+      : `This browser could not keep the video: ${error instanceof Error && error.message ? error.message : "its storage failed"}. Relaunch it.`;
+  return { status: "failed", detail };
+}
+
 async function finish(jobId: string, outcome: Outcome) {
   try {
     // The outcome is written before the lock goes: a job whose lock is free
     // and still unfinished can only be one whose tab closed (jobs.ts).
-    await updateJob(jobId, outcome);
+    await updateJob(jobId, outcome).catch((error: unknown) => {
+      outcome = notKept(error);
+      return updateJob(jobId, outcome);
+    });
+  } catch (error) {
+    console.warn("The end of a render could not be recorded:", error);
   } finally {
     running.get(jobId)?.();
     running.delete(jobId);

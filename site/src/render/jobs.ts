@@ -163,13 +163,22 @@ export async function pruneJobs(
   if (finished.length === 0) return;
   const settled = await settlement(finished.map((record) => record.id));
   const now = Date.now();
+  let failure: { error: unknown } | undefined;
   for (const record of finished) {
     const outcome = settled.get(record.id);
     if (outcome?.state === "settled") {
-      if (outcome.file && record.video) await keepFile(outcome.file, record.video);
+      try {
+        if (outcome.file && record.video) await keepFile(outcome.file, record.video);
+      } catch (error) {
+        // No room for this one: its job keeps the video, and the others still
+        // go, which is what makes room for it the next time.
+        failure ??= { error };
+        continue;
+      }
       await deleteJob(record.id);
     } else if (outcome === undefined && now - record.createdAt > UNKNOWN_KEPT_MS) {
       await deleteJob(record.id);
     }
   }
+  if (failure) throw failure.error;
 }

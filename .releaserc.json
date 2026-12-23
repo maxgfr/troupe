@@ -8,13 +8,29 @@
     [
       "@semantic-release/commit-analyzer",
       {
-        "preset": "conventionalcommits"
+        "preset": "conventionalcommits",
+        "parserOpts": {
+          "headerPattern": "^(\\w*)(?:\\(([^()]*)\\))?!?: (.*)$",
+          "breakingHeaderPattern": "^(\\w*)(?:\\(([^()]*)\\))?!: (.*)$",
+          "noteKeywords": [
+            "BREAKING CHANGE:",
+            "BREAKING-CHANGE:"
+          ]
+        }
       }
     ],
     [
       "@semantic-release/release-notes-generator",
       {
-        "preset": "conventionalcommits"
+        "preset": "conventionalcommits",
+        "parserOpts": {
+          "headerPattern": "^(\\w*)(?:\\(([^()]*)\\))?!?: (.*)$",
+          "breakingHeaderPattern": "^(\\w*)(?:\\(([^()]*)\\))?!: (.*)$",
+          "noteKeywords": [
+            "BREAKING CHANGE:",
+            "BREAKING-CHANGE:"
+          ]
+        }
       }
     ],
     [

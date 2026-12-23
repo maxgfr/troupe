@@ -51,6 +51,12 @@ will do and its estimated cost (from the model's listed price; "no price
 listed" when the provider lists none). It runs only on Confirm; Cancel tells
 the model it was cancelled, and it does not ask again unless you do.
 
+What a confirmed tool did is kept even when the model then fails to answer:
+the page shows the error with **Ask again for an answer**, which asks the
+model and runs nothing again. When the answer to a Confirm never came back
+(the connection dropped, the page was closed), the card says that it may have
+run, and where to look, before you confirm again.
+
 ## How it works
 
 `src/server/assistant/loop.ts` runs the conversation: OpenRouter's chat

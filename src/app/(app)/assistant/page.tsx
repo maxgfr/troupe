@@ -18,18 +18,13 @@ import {
 } from "~/app/_components/ui";
 import { useWorkspace } from "~/app/_components/workspace-context";
 import { api } from "~/trpc/react";
+import { onSavedElsewhere, readSaved, save, saveAnswer, type Conversation, type Message, type Pending } from "./saved";
 
 // The studio assistant: ask in words, it does it with the studio's own tools
 // (src/server/assistant) on your OpenRouter key. Anything that costs money
 // waits for your Confirm, with its price. The conversation stays in this
-// browser (localStorage), one per workspace.
+// browser (./saved.ts), one per workspace.
 
-type ToolCall = { id: string; type: "function"; function: { name: string; arguments: string } };
-type Message =
-  | { role: "user"; content: string }
-  | { role: "assistant"; content: string | null; tool_calls?: ToolCall[] }
-  | { role: "tool"; tool_call_id: string; content: string };
-type Pending = { toolCallId: string; tool: string; summary: string; estimatedCostUsd: number | null };
 type Outcome = { ok: boolean; summary: string; link?: { label: string; href: string } };
 
 const SUGGESTIONS = [
@@ -37,18 +32,6 @@ const SUGGESTIONS = [
   "Which OpenRouter video models can I add, and what do they cost?",
   "Make a 10 s TikTok about a folding coffee cup with Fatou",
 ];
-
-const storageKey = (workspaceId: string) => `troupe-assistant:${workspaceId}`;
-
-function readSaved(workspaceId: string): { messages: Message[]; pending: Pending | null } {
-  try {
-    const raw = localStorage.getItem(storageKey(workspaceId));
-    const parsed = raw ? (JSON.parse(raw) as { messages?: Message[]; pending?: Pending | null }) : null;
-    return { messages: Array.isArray(parsed?.messages) ? parsed.messages : [], pending: parsed?.pending ?? null };
-  } catch {
-    return { messages: [], pending: null };
-  }
-}
 
 function outcomeOf(content: string): Outcome {
   try {
@@ -106,36 +89,50 @@ function Assistant({ workspaceId }: { workspaceId: string }) {
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
   const log = useRef<HTMLDivElement>(null);
-  const loaded = useRef(false);
+  // Whose saved conversation is in the state: nothing is written before it is read.
+  const [loaded, setLoaded] = useState<string | null>(null);
 
   useEffect(() => {
     const saved = readSaved(workspaceId);
     setMessages(saved.messages);
     setPending(saved.pending);
-    loaded.current = true;
+    setLoaded(workspaceId);
+    return onSavedElsewhere(workspaceId, (now) => {
+      setMessages(now.messages);
+      setPending(now.pending);
+    });
   }, [workspaceId]);
   useEffect(() => {
-    if (!loaded.current) return;
-    try {
-      localStorage.setItem(storageKey(workspaceId), JSON.stringify({ messages, pending }));
-    } catch {
-      // Storage full or off: the conversation lasts as long as the page.
-    }
-  }, [workspaceId, messages, pending]);
+    if (loaded === workspaceId) save(workspaceId, { messages, pending });
+  }, [loaded, workspaceId, messages, pending]);
   // Down to the newest turn as it arrives.
   const turns = messages.length + (pending ? 1 : 0);
   useEffect(() => {
     if (turns) log.current?.scrollTo({ top: log.current.scrollHeight });
   }, [turns]);
 
-  const after = (result: { messages: Message[]; pending: Pending | null }) => {
+  // `error`: the model did not answer after something was done. What was done
+  // is in the messages, so only the answer is asked for again.
+  const after = (result: Conversation & { error: string | null }) => {
     setMessages(result.messages);
     setPending(result.pending);
+    setError(result.error);
+    saveAnswer(workspaceId, { messages: result.messages, pending: result.pending });
     // What the tools changed shows on the other pages at once.
     void utils.invalidate();
   };
   const send = api.assistant.send.useMutation({ onSuccess: after, onError: (e) => setError(errorText(e)) });
-  const decide = api.assistant.decide.useMutation({ onSuccess: after, onError: (e) => setError(errorText(e)) });
+  const decide = api.assistant.decide.useMutation({
+    onSuccess: after,
+    onError: (e, sent) => {
+      setError(errorText(e));
+      // Refused by the studio: nothing ran. Without an answer (the connection
+      // dropped), it may have, and the mark stays.
+      if (e.data && sent.approve) setPending((p) => p && { ...p, confirmed: confirmedBefore.current });
+    },
+  });
+  // Whether the waiting action had been confirmed without an answer before.
+  const confirmedBefore = useRef(false);
   const busy = send.isPending || decide.isPending;
 
   const submit = (text: string) => {
@@ -147,6 +144,17 @@ function Assistant({ workspaceId }: { workspaceId: string }) {
     setDraft("");
     send.mutate({ workspaceId, messages: next });
   };
+  const choose = (action: Pending, approve: boolean) => {
+    setError(null);
+    if (approve) {
+      confirmedBefore.current = Boolean(action.confirmed);
+      setPending({ ...action, confirmed: true });
+    }
+    decide.mutate({ workspaceId, messages, toolCallId: action.toolCallId, approve });
+  };
+  // The assistant still owes an answer: its model failed, or the page closed first.
+  const last = messages.at(-1);
+  const unanswered = !busy && !pending && last && last.role !== "assistant" ? last.role : null;
 
   const results = new Map(messages.flatMap((m) => (m.role === "tool" ? [[m.tool_call_id, outcomeOf(m.content)]] : [])));
 
@@ -250,26 +258,21 @@ function Assistant({ workspaceId }: { workspaceId: string }) {
                   ? "Free."
                   : `Estimated cost: $${pending.estimatedCostUsd.toFixed(pending.estimatedCostUsd < 0.1 ? 3 : 2)}, billed to your account.`}
             </p>
+            {pending.confirmed && !busy ? (
+              <p role="status" className="mt-1 text-pretty text-xs text-warning">
+                You confirmed this already and no answer has come back, so it may have run. Look in Shots, Actors or the
+                project&apos;s renders first: confirming again runs it again, and is billed again.
+              </p>
+            ) : null}
             <div className="mt-2 flex gap-2">
-              <Button
-                variant="primary"
-                size="sm"
-                disabled={busy}
-                onClick={() => {
-                  setError(null);
-                  decide.mutate({ workspaceId, messages, toolCallId: pending.toolCallId, approve: true });
-                }}
-              >
-                {decide.isPending && decide.variables?.approve ? "Running…" : "Confirm"}
+              <Button variant="primary" size="sm" disabled={busy} onClick={() => choose(pending, true)}>
+                {decide.isPending && decide.variables?.approve
+                  ? "Running…"
+                  : pending.confirmed
+                    ? "Confirm again"
+                    : "Confirm"}
               </Button>
-              <Button
-                size="sm"
-                disabled={busy}
-                onClick={() => {
-                  setError(null);
-                  decide.mutate({ workspaceId, messages, toolCallId: pending.toolCallId, approve: false });
-                }}
-              >
+              <Button size="sm" disabled={busy} onClick={() => choose(pending, false)}>
                 Cancel
               </Button>
             </div>
@@ -285,6 +288,23 @@ function Assistant({ workspaceId }: { workspaceId: string }) {
       {error ? (
         <div className="mt-3">
           <ErrorNote>{error}</ErrorNote>
+        </div>
+      ) : null}
+      {unanswered ? (
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+          <Button
+            size="sm"
+            disabled={!status.data?.ready}
+            onClick={() => {
+              setError(null);
+              send.mutate({ workspaceId, messages });
+            }}
+          >
+            Ask again for an answer
+          </Button>
+          {unanswered === "tool" ? (
+            <span className="text-pretty text-xs text-muted">What is done above is kept and does not run again.</span>
+          ) : null}
         </div>
       ) : null}
 

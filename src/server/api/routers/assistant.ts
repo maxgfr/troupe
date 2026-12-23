@@ -97,9 +97,10 @@ export const assistantRouter = createTRPCRouter({
     };
   }),
 
-  // The user's turn: the conversation so far, ending with their message.
+  // The user's turn: the conversation so far, ending with their message, or
+  // with what a tool did when the model failed to answer after it.
   send: workspaceProcedure.input(z.object({ messages: MESSAGES })).mutation(({ ctx, input }) => {
-    if (input.messages.at(-1)?.role !== "user")
+    if (input.messages.at(-1)?.role === "assistant")
       throw new TRPCError({ code: "BAD_REQUEST", message: "The conversation must end with your message." });
     return run(ctx, { workspaceId: input.workspaceId, messages: input.messages as AssistantMessage[] });
   }),

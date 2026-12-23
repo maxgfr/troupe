@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import {
+  AssistantError,
   openRouterAssistantModel,
   runAssistant,
   type AssistantMessage,
@@ -121,6 +122,46 @@ describe("the assistant's loop", () => {
     });
     expect(ctx.log).toEqual([]);
     expect(toolResults(done.messages)[0]).toMatchObject({ ok: false, summary: expect.stringMatching(/cancelled/) });
+  });
+
+  it("keeps what a confirmed tool did when the model then fails, and asks only for the answer again", async () => {
+    const ctx: Ctx = { log: [] };
+    const first = scripted([{ content: null, tool_calls: [call("c5", "create_actor", { name: "Nina" })] }]);
+    const waiting = await runAssistant({ system: "S", messages: [user("Make Nina")], tools, ctx, model: first.model });
+    const down: AssistantModel = async () => {
+      throw new AssistantError("OpenRouter could not be reached.");
+    };
+    const cut = await runAssistant({
+      system: "S",
+      messages: waiting.messages,
+      tools,
+      ctx,
+      model: down,
+      decision: { toolCallId: "c5", approve: true },
+    });
+    expect(cut.error).toBe("OpenRouter could not be reached.");
+    expect(cut.pending).toBeNull();
+    expect(toolResults(cut.messages)[0]).toMatchObject({ ok: true, summary: "Made Nina." });
+
+    const done = await runAssistant({
+      system: "S",
+      messages: cut.messages,
+      tools,
+      ctx,
+      model: scripted([{ content: "Nina is ready." }]).model,
+    });
+    expect(ctx.log).toEqual(["create Nina"]);
+    expect(done.error).toBeNull();
+    expect(done.messages.at(-1)).toEqual({ role: "assistant", content: "Nina is ready." });
+  });
+
+  it("fails the turn when the model fails before anything was done", async () => {
+    const down: AssistantModel = async () => {
+      throw new AssistantError("OpenRouter could not be reached.");
+    };
+    await expect(
+      runAssistant({ system: "S", messages: [user("Hi")], tools, ctx: { log: [] }, model: down }),
+    ).rejects.toThrow(/could not be reached/);
   });
 
   it("answers a confirmation for another call with the quote again, never a run", async () => {

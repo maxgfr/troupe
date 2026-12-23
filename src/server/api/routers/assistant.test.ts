@@ -5,7 +5,7 @@ import { seedFixture, type Fixture } from "~/test/fixture";
 import { testCaller } from "~/test/caller";
 import { fakeAdapter } from "~/test/adapters";
 import type { Db } from "~/server/db/types";
-import type { AssistantMessage, AssistantModel, ToolCall } from "~/server/assistant/loop";
+import { AssistantError, type AssistantMessage, type AssistantModel, type ToolCall } from "~/server/assistant/loop";
 import { setAssistantModelForTests } from "./assistant";
 
 const MEMBER = "86666666-6666-4666-8666-666666666666";
@@ -158,6 +158,28 @@ describe("assistant router", () => {
       ["This cup folds flat.", "excited"],
       ["Link in bio.", "calm"],
     ]);
+  });
+
+  it("goes on from a tool's result when the model failed to answer after it", async () => {
+    vi.stubEnv("OPENROUTER_API_KEY", "or-test");
+    const steps: AssistantModel[] = [
+      async () => ({ content: null, tool_calls: [call("f1", "list_projects", {})] }),
+      async () => {
+        throw new AssistantError("OpenRouter took too long to answer. Try again.");
+      },
+    ];
+    setAssistantModelForTests((messages, tools) => steps.shift()!(messages, tools));
+    const cut = await caller().assistant.send({
+      workspaceId: fx.workspaceId,
+      messages: [{ role: "user", content: "What projects do I have?" }],
+    });
+    expect(cut).toMatchObject({ pending: null, error: "OpenRouter took too long to answer. Try again." });
+    expect(results(cut.messages)).toHaveLength(1);
+
+    scripted([{ content: "One." }]);
+    const done = await caller().assistant.send({ workspaceId: fx.workspaceId, messages: cut.messages });
+    expect(done.error).toBeNull();
+    expect(done.messages).toEqual([...cut.messages, { role: "assistant", content: "One." }]);
   });
 
   it("refuses a conversation that does not end with the user's message", async () => {

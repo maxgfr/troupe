@@ -106,11 +106,16 @@ export interface RunInput<C> {
 export interface RunResult {
   messages: AssistantMessage[];
   pending: PendingAction | null;
+  // The model did not answer after tools had run: why, in words. The messages
+  // hold their results, so sending them on asks for the answer alone.
+  error: string | null;
 }
 
 // Run the conversation on: answer the calls waiting for a result (free
 // tools at once, a paid one only once confirmed), then ask the model again,
-// until it answers in words or a paid call needs the user.
+// until it answers in words or a paid call needs the user. A model that fails
+// before anything was done fails the run; after that, what was done comes back
+// with the error, since running a confirmed call twice is paying twice.
 export async function runAssistant<C>(input: RunInput<C>): Promise<RunResult> {
   const messages = [...input.messages];
   const byName = new Map(input.tools.map((t) => [t.name, t]));
@@ -159,6 +164,7 @@ export async function runAssistant<C>(input: RunInput<C>): Promise<RunResult> {
               summary: quote.summary,
               estimatedCostUsd: quote.estimatedCostUsd,
             },
+            error: null,
           };
         }
         if (!decided.approve) {
@@ -173,15 +179,21 @@ export async function runAssistant<C>(input: RunInput<C>): Promise<RunResult> {
       }
     }
     const last = messages.at(-1);
-    if (last?.role === "assistant" && !last.tool_calls?.length) return { messages, pending: null };
+    if (last?.role === "assistant" && !last.tool_calls?.length) return { messages, pending: null, error: null };
     if (step >= maxSteps) {
       messages.push({
         role: "assistant",
         content: "I stopped there: that took many steps. Tell me how to go on.",
       });
-      return { messages, pending: null };
+      return { messages, pending: null, error: null };
     }
-    const reply = await input.model([{ role: "system", content: input.system }, ...messages], input.tools);
+    let reply: Awaited<ReturnType<AssistantModel>>;
+    try {
+      reply = await input.model([{ role: "system", content: input.system }, ...messages], input.tools);
+    } catch (error) {
+      if (messages.length === input.messages.length) throw error;
+      return { messages, pending: null, error: errorText(error) };
+    }
     messages.push({
       role: "assistant",
       content: reply.content ?? null,

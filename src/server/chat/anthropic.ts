@@ -81,7 +81,7 @@ export function createAnthropicChat(options: AnthropicOptions): ChatModel {
       const system = can.structuredOutputs
         ? instructions
         : `${instructions}\n\nAnswer with only a JSON object that follows this JSON schema, with no text around it:\n${JSON.stringify(schema)}`;
-      const turns: Anthropic.MessageParam[] = messages.flatMap((m) =>
+      const turns = messages.flatMap((m): Anthropic.MessageParam[] =>
         m.role === "system"
           ? []
           : m.role === "assistant"

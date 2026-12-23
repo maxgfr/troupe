@@ -90,8 +90,8 @@ importers:
         specifier: ^4.0.0
         version: 4.0.0
       pqbox:
-        specifier: ^1.4.0
-        version: 1.4.0
+        specifier: ^1.4.2
+        version: 1.4.2
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -2967,8 +2967,8 @@ packages:
     resolution: {integrity: sha512-kBh8qXtcvvIAc00DftQyOxz7M/3Zxww1tRMXZPLzipNXXl5PIzHml+9zB3Mrge2U8ldc0WF1ZdLp1iYQi7Kh3A==}
     engines: {node: '>=20'}
 
-  pqbox@1.4.0:
-    resolution: {integrity: sha512-pZr3T7Oyx2QMObhbaZX41MGnlS9z9/nj4SEIfsp1sWzd97ML6qBjf3tNhpzuPsj9tkkLUvXvYmEPH7z7d1JYVQ==}
+  pqbox@1.4.2:
+    resolution: {integrity: sha512-14XJnX4/gGuD7DWGVna84WeMLVg+dS4h4oC9LxilHTEfaaOSx7dXF+sHmVdtd0ieqpwg9SDj83OaLhbaGpDg5A==}
     engines: {node: '>=20'}
 
   pretty-format@27.5.1:
@@ -5523,7 +5523,7 @@ snapshots:
   llm-connect@3.0.7(@ai-sdk/elevenlabs@3.0.80(zod@4.6.7))(@ai-sdk/fal@3.0.76(zod@4.6.7))(@ai-sdk/gateway@4.0.136(zod@4.6.7))(@ai-sdk/google@4.0.112(zod@4.6.7))(@ai-sdk/openai@4.0.109(zod@4.6.7))(@ai-sdk/replicate@3.0.76(zod@4.6.7))(@ai-sdk/xai@5.0.39(zod@4.6.7))(@huggingface/transformers@3.8.1(@types/node@20.19.43))(ai@7.0.163(zod@4.6.7))(react@19.3.1):
     dependencies:
       llm-models: 1.16.5
-      pqbox: 1.4.0
+      pqbox: 1.4.2
     optionalDependencies:
       '@ai-sdk/elevenlabs': 3.0.80(zod@4.6.7)
       '@ai-sdk/fal': 3.0.76(zod@4.6.7)
@@ -5712,7 +5712,7 @@ snapshots:
 
   postgres@4.0.0: {}
 
-  pqbox@1.4.0: {}
+  pqbox@1.4.2: {}
 
   pretty-format@27.5.1:
     dependencies:

@@ -184,6 +184,30 @@ describe("the browser edition's data in Settings", () => {
     await waitFor(() => expect(restore).toHaveBeenCalledOnce());
   });
 
+  it("offers to export what is here before a backup replaces it", async () => {
+    const restore = vi.fn(async () => {});
+    const data = localData({
+      readBackup: vi.fn(async () => ({
+        summary: { createdAt: new Date(2026, 9, 5, 9, 45), projects: 3, videos: 0, bytes: 0 },
+        restore,
+      })),
+    });
+    URL.createObjectURL = vi.fn(() => "blob:backup");
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    try {
+      render(<LocalDataSettings data={data} />);
+      fireEvent.change(screen.getByLabelText("Backup file to import"), { target: { files: [new File(["x"], "b.tar")] } });
+      fireEvent.click(await screen.findByRole("button", { name: "Export what is here first" }));
+      expect(await screen.findByText(/^Saved troupe-backup-/)).toBeDefined();
+      expect(click).toHaveBeenCalledOnce();
+      // The question is still there, and nothing has been replaced yet.
+      expect(screen.getByRole("alertdialog")).toBeDefined();
+      expect(restore).not.toHaveBeenCalled();
+    } finally {
+      click.mockRestore();
+    }
+  });
+
   it("says why a file cannot be imported", async () => {
     const data = localData({
       readBackup: vi.fn(async () => {

@@ -251,10 +251,23 @@ function BackupRow({ data }: { data: LocalData }) {
               ) : null}
               , saved {savedOn(summary.createdAt)}. What is here now is deleted.
             </p>
+            {exported ? (
+              <p role="status" className="text-xs text-muted">
+                {exported}
+              </p>
+            ) : null}
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                disabled={mode === "restoring"}
+                disabled={mode === "restoring" || exporting}
+                onClick={() => void exportAll()}
+                className={BUTTON}
+              >
+                {exporting ? "Preparing…" : "Export what is here first"}
+              </button>
+              <button
+                type="button"
+                disabled={mode === "restoring" || exporting}
                 onClick={() => void restore()}
                 className={buttonClass({ variant: "danger-solid", size: "sm" })}
               >

@@ -176,6 +176,15 @@ describe("shots router", () => {
     });
   });
 
+  it("relaunches the whole text of a shot with an actor, one that names what is on screen included", async () => {
+    const text = "A cup on a table.\n\nOn screen: 50% off, this week.\n\nSlow zoom.";
+    const [shot] = await caller().shots.launch({ workspaceId: fx.workspaceId, ...SHOT, text, actorId: fx.actorId });
+    await finishGeneration(db, shot!.id, { kind: "failed", errorCode: "X" });
+    await caller().shots.relaunch({ workspaceId: fx.workspaceId, generationId: shot!.id });
+    expect(model.calls[0]!.prompt.startsWith(text)).toBe(true);
+    expect(model.calls[1]!.prompt).toBe(model.calls[0]!.prompt);
+  });
+
   it("relaunches a silent shot silent, and one left to the model with its sound", async () => {
     for (const [i, [audio, again]] of (
       [

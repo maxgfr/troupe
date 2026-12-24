@@ -81,8 +81,12 @@ async function withActor(db: Db, text: string, actorId: string | null | undefine
 // How a shot's stored prompt names its actor, after the user's text.
 const ACTOR_NOTE = "On screen: ";
 
-// The user's own text of a stored shot prompt, without the actor's note.
-export const shotTextOf = (prompt: string) => prompt.split(`\n\n${ACTOR_NOTE}`)[0]!;
+// The user's own text of a stored shot prompt, without the actor's note: the
+// last one, as the text itself may say what is "On screen: ".
+export const shotTextOf = (prompt: string) => {
+  const note = prompt.lastIndexOf(`\n\n${ACTOR_NOTE}`);
+  return note === -1 ? prompt : prompt.slice(0, note);
+};
 
 // The front picture of a shot's actor, when they are still there.
 async function actorReference(db: Db, actorId: string, workspaceId: string) {

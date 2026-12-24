@@ -7,6 +7,7 @@ import { useSearchParams } from "next/navigation";
 import { api } from "~/trpc/react";
 import { useWorkspace } from "~/app/_components/workspace-context";
 import { downloadUrl, renderFileName } from "~/app/_components/download-name";
+import { useIsUnkept } from "~/app/_components/edition";
 import { DownloadIcon } from "~/app/_components/icons";
 import { Button, EmptyState, ErrorNote, SignedOutNotice, SkeletonRows, buttonClass } from "~/app/_components/ui";
 import { ProjectHeader } from "../project-header";
@@ -50,7 +51,8 @@ function ExportForm({ projectId }: { projectId: string }) {
 
   const project = api.studio.getProject.useQuery({ projectId }, { enabled, retry: false });
   const generations = api.generation.forProject.useQuery({ projectId }, { enabled, retry: false });
-  const completed = (generations.data ?? []).filter((g) => g.status === "completed");
+  const isUnkept = useIsUnkept();
+  const completed = (generations.data ?? []).filter((g) => g.status === "completed" && !isUnkept(g.outputAssetUrl));
   const chosen = completed.find((g) => g.id === generationId)?.id ?? completed[0]?.id ?? null;
   const chosenRender = completed.find((g) => g.id === chosen);
   // The project's own platform, until another preset is picked.

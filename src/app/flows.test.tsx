@@ -111,6 +111,7 @@ vi.mock("~/trpc/react", () => ({
   },
 }));
 
+import { EditionProvider, type Edition } from "./_components/edition";
 import NewProjectPage from "./(app)/projects/new/page";
 import ExportPage from "./(app)/projects/[projectId]/export/page";
 
@@ -237,5 +238,20 @@ describe("export flow", () => {
     exportState = { isSuccess: true };
     rerender(<ExportPage params={params} />);
     expect(screen.getByRole("link", { name: "Download MP4" }).getAttribute("href")).toContain("veo-3-1-fast");
+  });
+
+  it("offers no render whose video this browser has not stored yet", () => {
+    const full = {
+      kind: "browser",
+      data: {},
+      rendering: { modelKey: "browser", unkept: [{ url: "/api/media/a1", full: true }] },
+    } as unknown as Edition;
+    render(
+      <EditionProvider value={full}>
+        <ExportPage params={params} />
+      </EditionProvider>,
+    );
+    expect(screen.queryByRole("radio", { name: /Veo 3\.1 Fast/ })).toBeNull();
+    expect((screen.getByRole("radio", { name: /Kling 3\.0/ }) as HTMLInputElement).checked).toBe(true);
   });
 });

@@ -119,6 +119,28 @@ describe("deleting everything", () => {
   });
 });
 
+describe("deleting everything after an interrupted move from the old address", () => {
+  it("clears the records and files that waited", async () => {
+    const waiting = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("move-copy", 1);
+      request.onupgradeneeded = () => request.result.createObjectStore("steps", { autoIncrement: true });
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    waiting.close();
+    const removeEntry = vi.fn(async () => {});
+    vi.stubGlobal("navigator", {
+      ...navigator,
+      locks: navigator.locks,
+      storage: { getDirectory: async () => ({ removeEntry }) },
+    });
+    await localData.deleteAll();
+    expect((await indexedDB.databases()).map(({ name }) => name)).not.toContain("move-copy");
+    expect(removeEntry).toHaveBeenCalledWith("move-copy", { recursive: true });
+    expect(assign).toHaveBeenCalledWith("/app/dashboard");
+  });
+});
+
 describe("what was written in the studio and kept in localStorage", () => {
   beforeEach(() => {
     stored.clear();

@@ -62,11 +62,29 @@ function forgetWriting() {
   }
 }
 
+// What public/move.html keeps of a copy from the site's old address until all of
+// it is in place: a database and a folder. An interrupted copy leaves them.
+const MOVE_STAGING = "move-copy";
+
+async function clearMoveStaging(): Promise<void> {
+  await new Promise<void>((resolve) => {
+    const request = indexedDB.deleteDatabase(MOVE_STAGING);
+    // Blocked: that page is open in another tab, and the deletion waits for it to close.
+    request.onsuccess = request.onerror = request.onblocked = () => resolve();
+  });
+  try {
+    await (await navigator.storage.getDirectory()).removeEntry(MOVE_STAGING, { recursive: true });
+  } catch {
+    // No such folder, or no private file system in this browser.
+  }
+}
+
 async function deleteAll(): Promise<void> {
   await withDataLock(async () => {
     await (await database()).resetDatabase();
     await clearMediaFiles();
     await clearJobs();
+    await clearMoveStaging();
     // The saved API keys go with everything else.
     await forgetBrowserSecretKey();
     forgetWriting();

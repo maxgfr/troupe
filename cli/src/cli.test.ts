@@ -327,6 +327,46 @@ describe("the access cookie", () => {
   });
 });
 
+describe("troupe shots photo and voice", () => {
+  // A studio with one photo and one voice model, whose shots end as told.
+  const studioMaking = (statuses: string[]) =>
+    startServer((request, res) => {
+      const path = new URL(request.path, "http://studio").pathname;
+      const model = { label: "One", available: true, aspectRatios: ["1:1"], voices: null };
+      const data = path.endsWith("identity.myWorkspaces")
+        ? [{ id: "workspace-1" }]
+        : path.endsWith("shots.mediaModels")
+          ? [
+              { ...model, key: "photo-one", medium: "image" },
+              { ...model, key: "voice-one", medium: "speech" },
+            ]
+          : statuses.map((status, i) => ({
+              id: `0000000${i}-shot`,
+              status,
+              errorDetail: status === "failed" ? "The provider refused the key." : null,
+            }));
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify({ result: { data: { json: data } } }));
+    });
+
+  it.each([
+    ["photo", ["completed", "completed"], 0],
+    ["photo", ["completed", "failed"], 1],
+    ["photo", ["failed"], 1],
+    ["voice", ["completed"], 0],
+    ["voice", ["failed"], 1],
+  ])("%s: shots that end %j give exit status %i", async (command, statuses, code) => {
+    const studio = await studioMaking(statuses);
+    try {
+      const made = await run(["shots", command, "--json", "A mug"], { TROUPE_URL: studio.url });
+      expect((JSON.parse(made.stdout) as { status: string }[]).map((shot) => shot.status)).toEqual(statuses);
+      expect(made.code).toBe(code);
+    } finally {
+      await studio.close();
+    }
+  });
+});
+
 describe("config file", () => {
   it("is written for its owner only and read back", async () => {
     const dir = await mkdtemp(join(tmpdir(), "troupe-config-"));

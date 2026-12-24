@@ -1,6 +1,6 @@
 import type { Outputs } from "../client.ts";
 import { type Command, type Context, flag, int, str, strings } from "../command.ts";
-import { CliError, usageError } from "../errors.ts";
+import { CliError, EXIT, usageError } from "../errors.ts";
 import { shortId, table, truncate, when } from "../output.ts";
 import { pick } from "../resolve.ts";
 import { absolute, findActor } from "./projects.ts";
@@ -206,7 +206,7 @@ const photo: Command = {
       count: int(options, "count", { min: 1, max: 4 }) ?? 1,
       actorId: actor ? (await findActor(ctx, actor)).id : null,
     });
-    return { data: made, text: mediaSummary(made, "photo") };
+    return { data: made, text: mediaSummary(made, "photo"), exitCode: mediaExit(made) };
   },
 };
 
@@ -253,9 +253,12 @@ const voice: Command = {
       instructions: str(options, "delivery") ?? null,
       actorId: actor ? (await findActor(ctx, actor)).id : null,
     });
-    return { data: made, text: mediaSummary(made, "voice clip") };
+    return { data: made, text: mediaSummary(made, "voice clip"), exitCode: mediaExit(made) };
   },
 };
+
+// As a render or a comparison does: one that failed is a failure.
+const mediaExit = (made: { status: string }[]) => (made.some((m) => m.status === "failed") ? EXIT.failed : EXIT.ok);
 
 function mediaSummary(made: { id: string; status: string; errorDetail: string | null }[], what: string) {
   const done = made.filter((m) => m.status === "completed");

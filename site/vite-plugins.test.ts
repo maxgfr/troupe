@@ -334,6 +334,17 @@ describe("landing page", () => {
     expect(sitemap).toContain("<loc>https://example.org/troupe/fr/</loc>");
   });
 
+  it.each(["index.html", "public/fr/index.html", "app/index.html"])(
+    "%s has one h1 and a description short enough to be shown whole",
+    (path) => {
+      const page = readFileSync(join(import.meta.dirname, path), "utf8");
+      expect(page.match(/<h1[ >]/g)).toHaveLength(1);
+      const description = /<meta name="description" content="([^"]*)"/.exec(page)?.[1] ?? "";
+      expect(description.length).toBeGreaterThan(0);
+      expect(description.length).toBeLessThanOrEqual(155);
+    },
+  );
+
   it("names the French page and the landing page as translations of each other", () => {
     const landing = readFileSync(join(import.meta.dirname, "index.html"), "utf8");
     const french = readFileSync(join(import.meta.dirname, "public/fr/index.html"), "utf8");

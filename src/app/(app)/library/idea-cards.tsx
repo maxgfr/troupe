@@ -2,7 +2,7 @@
 
 import { errorText } from "~/app/_components/errors";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { Button, ButtonLink, ErrorNote, Skeleton } from "~/app/_components/ui";
 import { api } from "~/trpc/react";
@@ -43,8 +43,13 @@ function IdeaCard({
       await Promise.all([utils.library.ideas.list.invalidate(), utils.identity.projects.invalidate()]);
       router.push(`/projects/${projectId}`);
     },
-    onError: (e) => setError(errorText(e)),
+    onError: (e) => {
+      creating.current = false;
+      setError(errorText(e));
+    },
   });
+  // A second click can come before the button is disabled.
+  const creating = useRef(false);
   const remove = api.library.ideas.delete.useMutation({
     onSuccess: () => utils.library.ideas.list.invalidate(),
     onError: (e) => setError(errorText(e)),
@@ -80,6 +85,8 @@ function IdeaCard({
             size="sm"
             disabled={create.isPending}
             onClick={() => {
+              if (creating.current) return;
+              creating.current = true;
               setError(null);
               create.mutate({ workspaceId, ideaId: idea.id });
             }}

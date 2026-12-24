@@ -163,6 +163,22 @@ describe("wizard multi-step behavior", () => {
     expect(push).toHaveBeenCalledWith("/projects/11111111-1111-4111-8111-111111111111/script");
   });
 
+  it("creates one project however often the button is pressed, and lets a failed creation be tried again", async () => {
+    createProjectAsync.mockRejectedValueOnce(new Error("The studio did not answer."));
+    render(<NewProjectPage />);
+    fireEvent.change(screen.getByPlaceholderText(/Spring drop/), { target: { value: "My ad" } });
+    for (let step = 0; step < 3; step++) fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("radio", { name: /Léa/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Create project/ }));
+    await screen.findByText("The studio did not answer.");
+    fireEvent.click(screen.getByRole("button", { name: /Create project/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Create project/ }));
+    await vi.waitFor(() => expect(push).toHaveBeenCalled());
+    // The script page is not on screen yet.
+    fireEvent.click(screen.getByRole("button", { name: /Create project/ }));
+    expect(createProjectAsync).toHaveBeenCalledTimes(2);
+  });
+
   it("an unavailable actor cannot be picked", () => {
     render(<NewProjectPage />);
     fireEvent.change(screen.getByPlaceholderText(/Spring drop/), { target: { value: "My ad" } });

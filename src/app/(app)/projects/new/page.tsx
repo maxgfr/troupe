@@ -45,6 +45,8 @@ export default function NewProjectPage() {
   const selectedModel = pickModel(options, wizard.modelKey, models.data?.defaultModelKey);
 
   const createProject = api.studio.createFromWizard.useMutation();
+  // One project per visit: a second click comes before the button is disabled, or before the script page opens.
+  const launched = useRef(false);
 
   if (workspace.status === "unauthenticated") {
     return (
@@ -55,10 +57,11 @@ export default function NewProjectPage() {
     );
   }
 
-  const busy = createProject.isPending;
+  const busy = createProject.isPending || createProject.isSuccess;
 
   async function launch() {
-    if (!workspace.workspaceId || !chosenFormat || !wizard.actorId || !wizard.title.trim()) return;
+    if (!workspace.workspaceId || !chosenFormat || !wizard.actorId || !wizard.title.trim() || launched.current) return;
+    launched.current = true;
     dispatch({ type: "submitError", message: null });
     try {
       const project = await createProject.mutateAsync({
@@ -73,6 +76,7 @@ export default function NewProjectPage() {
       });
       router.push(`/projects/${project!.id}/script`);
     } catch (error) {
+      launched.current = false;
       dispatch({
         type: "submitError",
         message: error instanceof Error ? error.message : "The project could not be created.",

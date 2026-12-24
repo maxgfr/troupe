@@ -47,6 +47,15 @@ export function save(workspaceId: string, conversation: Conversation): boolean {
   }
 }
 
+// Whether an answer (the whole conversation, longer by it) goes on from the
+// one saved now, not from one that "New" or another tab has replaced since.
+export function continuesSaved(workspaceId: string, answered: Message[]): boolean {
+  const { messages } = readSaved(workspaceId);
+  return (
+    messages.length > 0 && messages.every((m, i) => m.role === answered[i]?.role && m.content === answered[i]?.content)
+  );
+}
+
 // An answer is saved as it arrives, whether or not the page that asked is
 // still open: what ran is then never offered for confirmation again.
 export function saveAnswer(workspaceId: string, conversation: Conversation): void {

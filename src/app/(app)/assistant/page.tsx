@@ -18,7 +18,16 @@ import {
 } from "~/app/_components/ui";
 import { useWorkspace } from "~/app/_components/workspace-context";
 import { api } from "~/trpc/react";
-import { onSavedElsewhere, readSaved, save, saveAnswer, type Conversation, type Message, type Pending } from "./saved";
+import {
+  continuesSaved,
+  onSavedElsewhere,
+  readSaved,
+  save,
+  saveAnswer,
+  type Conversation,
+  type Message,
+  type Pending,
+} from "./saved";
 
 // The studio assistant: ask in words, it does it with the studio's own tools
 // (src/server/assistant) on your OpenRouter key. Anything that costs money
@@ -89,6 +98,8 @@ function Assistant({ workspaceId }: { workspaceId: string }) {
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
   const log = useRef<HTMLDivElement>(null);
+  // Whether this browser keeps the conversation: false with its storage full or off.
+  const kept = useRef(false);
   // Whose saved conversation is in the state: nothing is written before it is read.
   const [loaded, setLoaded] = useState<string | null>(null);
 
@@ -103,7 +114,7 @@ function Assistant({ workspaceId }: { workspaceId: string }) {
     });
   }, [workspaceId]);
   useEffect(() => {
-    if (loaded === workspaceId) save(workspaceId, { messages, pending });
+    if (loaded === workspaceId) kept.current = save(workspaceId, { messages, pending });
   }, [loaded, workspaceId, messages, pending]);
   // Down to the newest turn as it arrives.
   const turns = messages.length + (pending ? 1 : 0);
@@ -114,12 +125,14 @@ function Assistant({ workspaceId }: { workspaceId: string }) {
   // `error`: the model did not answer after something was done. What was done
   // is in the messages, so only the answer is asked for again.
   const after = (result: Conversation & { error: string | null }) => {
+    // What the tools changed shows on the other pages at once.
+    void utils.invalidate();
+    // The page was left and another conversation started before this came.
+    if (kept.current && !continuesSaved(workspaceId, result.messages)) return;
     setMessages(result.messages);
     setPending(result.pending);
     setError(result.error);
     saveAnswer(workspaceId, { messages: result.messages, pending: result.pending });
-    // What the tools changed shows on the other pages at once.
-    void utils.invalidate();
   };
   const send = api.assistant.send.useMutation({ onSuccess: after, onError: (e) => setError(errorText(e)) });
   const decide = api.assistant.decide.useMutation({

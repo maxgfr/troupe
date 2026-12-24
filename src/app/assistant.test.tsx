@@ -140,6 +140,42 @@ describe("the assistant's page", () => {
     expect(saved()).toEqual({ messages: [...asked, drawn, answer], pending: null });
   });
 
+  it("does not put a late answer in place of a conversation started since", () => {
+    const first = render(<AssistantPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    const { onSuccess } = decideOptions;
+    first.unmount();
+    render(<AssistantPage />);
+    fireEvent.click(screen.getByRole("button", { name: "New" }));
+    const late = { messages: [...asked, drawn], pending: null, error: "Late." };
+    act(() => onSuccess(late, { approve: true }));
+    expect(saved()).toEqual({ messages: [], pending: null });
+    fireEvent.change(screen.getByLabelText("Ask the assistant"), { target: { value: "List my projects" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    act(() => onSuccess(late, { approve: true }));
+    expect(saved().messages).toEqual([{ role: "user", content: "List my projects" }]);
+    expect(screen.getByText("List my projects")).toBeDefined();
+  });
+
+  it("shows the answer when this browser keeps no conversation", () => {
+    const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("Full", "QuotaExceededError");
+    });
+    render(<AssistantPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    act(() => decideOptions.onSuccess({ messages: asked, pending: null, error: null }, { approve: false }));
+    fireEvent.click(screen.getByRole("button", { name: "New" }));
+    fireEvent.change(screen.getByLabelText("Ask the assistant"), { target: { value: "Hello" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    const messages = [
+      { role: "user", content: "Hello" },
+      { role: "assistant", content: "Hi there." },
+    ];
+    act(() => sendOptions.onSuccess({ messages, pending: null, error: null }, {}));
+    expect(screen.getByText("Hi there.")).toBeDefined();
+    full.mockRestore();
+  });
+
   it("offers to ask again when the answer to a message never came", () => {
     localStorage.setItem(KEY, JSON.stringify({ messages: asked.slice(0, 1), pending: null }));
     render(<AssistantPage />);

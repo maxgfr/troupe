@@ -68,10 +68,12 @@ function ExportForm({ projectId }: { projectId: string }) {
   });
   const specsMismatch = Boolean(specs.data && typeof specs.data === "object" && "ok" in specs.data && !specs.data.ok);
   // Any change after an export starts a new one: the form, not the download,
-  // is the thing to act on again.
+  // is the thing to act on again. While one is being made nothing changes, or
+  // the download would not be of what was exported.
   const edit =
     <T,>(set: (value: T) => void) =>
     (value: T) => {
+      if (create.isPending) return;
       if (create.isSuccess) create.reset?.();
       set(value);
     };
@@ -166,7 +168,13 @@ function ExportForm({ projectId }: { projectId: string }) {
             <input
               type="checkbox"
               checked={confirmed}
-              onChange={(e) => edit(setConfirmed)(e.target.checked)}
+              onChange={(e) =>
+                edit((checked: boolean) => {
+                  setConfirmed(checked);
+                  // The one checked, even when a newer render finishes meanwhile.
+                  setGenerationId(chosen);
+                })(e.target.checked)
+              }
               className="mt-0.5 size-4 accent-[var(--troupe-color-primary)]"
             />
             <span>I have checked the video and am ready to download it.</span>

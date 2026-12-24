@@ -25,11 +25,13 @@ const OLDER_GEN = {
   id: "g0",
   modelLabel: "Kling 3.0",
   mediaDurationS: null,
+  outputAssetUrl: "/api/media/a0",
   createdAt: new Date("2026-07-11T10:00:00Z").toISOString(),
 };
 
 let searchParams = "";
-let exportState: { isSuccess: boolean } = { isSuccess: false };
+let exportState: { isSuccess?: boolean; isPending?: boolean } = { isSuccess: false };
+let renders: (typeof COMPLETED_GEN | typeof OLDER_GEN)[] = [COMPLETED_GEN, OLDER_GEN];
 
 vi.mock("~/app/_components/workspace-context", () => ({
   useWorkspace: () => ({ status: "ready", workspaceId: "ws1" }),
@@ -101,7 +103,7 @@ vi.mock("~/trpc/react", () => ({
         }),
       },
     },
-    generation: { forProject: { useQuery: () => ({ isPending: false, data: [COMPLETED_GEN, OLDER_GEN] }) } },
+    generation: { forProject: { useQuery: () => ({ isPending: false, data: renders }) } },
     export: {
       checkSpecs: { useQuery: () => ({ isPending: false, data: { ok: true } }) },
       create: { useMutation: () => ({ mutate: createExportMutate, isPending: false, reset: vi.fn(), ...exportState }) },
@@ -124,6 +126,7 @@ afterEach(() => {
   vi.clearAllMocks();
   searchParams = "";
   exportState = { isSuccess: false };
+  renders = [COMPLETED_GEN, OLDER_GEN];
 });
 
 describe("wizard multi-step behavior", () => {
@@ -212,5 +215,27 @@ describe("export flow", () => {
     expect(download.getAttribute("href")).toMatch(
       /^\/api\/media\/a1\?download=spring-drop-veo-3-1-fast-2026-07-12-\d{4}\.mp4$/,
     );
+  });
+
+  it("exports and downloads the render that was checked, not a newer one that finishes meanwhile", () => {
+    renders = [OLDER_GEN];
+    const { rerender } = render(<ExportPage params={params} />);
+    fireEvent.click(screen.getByRole("checkbox"));
+    renders = [COMPLETED_GEN, OLDER_GEN];
+    rerender(<ExportPage params={params} />);
+    expect((screen.getByRole("radio", { name: /Kling 3\.0/ }) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Create export" }));
+    expect(createExportMutate).toHaveBeenCalledWith(expect.objectContaining({ generationId: "g0" }));
+  });
+
+  it("changes nothing while the export is being made, so the download is of what was exported", () => {
+    const { rerender } = render(<ExportPage params={params} />);
+    fireEvent.click(screen.getByRole("checkbox"));
+    exportState = { isPending: true };
+    rerender(<ExportPage params={params} />);
+    fireEvent.click(screen.getByRole("radio", { name: /Kling 3\.0/ }));
+    exportState = { isSuccess: true };
+    rerender(<ExportPage params={params} />);
+    expect(screen.getByRole("link", { name: "Download MP4" }).getAttribute("href")).toContain("veo-3-1-fast");
   });
 });

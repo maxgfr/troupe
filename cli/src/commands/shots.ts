@@ -37,8 +37,11 @@ async function shotModels(ctx: Context, workspaceId: string) {
   return ctx.api.shots.models.query({ workspaceId });
 }
 
+// A shot is named among all of them, not among the newest that `shots list` shows.
+const allShots = (ctx: Context, workspaceId: string) => ctx.api.shots.list.query({ workspaceId, limit: 100_000 });
+
 async function findShot(ctx: Context, workspaceId: string, ref: string): Promise<Shot> {
-  const shots = await ctx.api.shots.list.query({ workspaceId });
+  const shots = await allShots(ctx, workspaceId);
   return pick(shots, ref, { kind: "shot", listCommand: "troupe shots list", id: (s) => s.id });
 }
 
@@ -313,7 +316,7 @@ const remove: Command = {
   summary: "Delete shots and their videos. A shot still rendering is kept.",
   async run(ctx, { positionals }) {
     const workspaceId = await ctx.workspaceId();
-    const shots = await ctx.api.shots.list.query({ workspaceId });
+    const shots = await allShots(ctx, workspaceId);
     const ids = positionals.map(
       (ref) => pick(shots, ref, { kind: "shot", listCommand: "troupe shots list", id: (s) => s.id }).id,
     );

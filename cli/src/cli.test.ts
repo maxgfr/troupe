@@ -367,6 +367,33 @@ describe("troupe shots photo and voice", () => {
   });
 });
 
+describe("troupe shots favorite and delete", () => {
+  it.each([["favorite"], ["delete"]])("%s reaches a shot older than the newest 40", async (command) => {
+    const shots = Array.from({ length: 41 }, (_, i) => ({
+      id: `${String(i).padStart(8, "0")}-shot`,
+      status: "completed",
+    }));
+    const studio = await startServer((request, res) => {
+      const url = new URL(request.path, "http://studio");
+      const input = JSON.parse(url.searchParams.get("input") ?? "{}") as { json?: { limit?: number } };
+      const data = url.pathname.endsWith("identity.myWorkspaces")
+        ? [{ id: "workspace-1" }]
+        : url.pathname.endsWith("shots.list")
+          ? shots.slice(0, input.json?.limit ?? 40)
+          : { favorite: true, deleted: 1 };
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify({ result: { data: { json: data } } }));
+    });
+    try {
+      const made = await run(["shots", command, "00000040"], { TROUPE_URL: studio.url });
+      expect(made.stderr).toBe("");
+      expect(made.code).toBe(0);
+    } finally {
+      await studio.close();
+    }
+  });
+});
+
 describe("config file", () => {
   it("is written for its owner only and read back", async () => {
     const dir = await mkdtemp(join(tmpdir(), "troupe-config-"));

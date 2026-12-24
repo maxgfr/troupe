@@ -30,6 +30,15 @@ function charsetOf(contentType: string | undefined): string {
   }
 }
 
+// A name as it reads; one that is not percent-encoded UTF-8 stays as it is.
+function decoded(name: string): string {
+  try {
+    return decodeURIComponent(name);
+  } catch {
+    return name;
+  }
+}
+
 export async function fetchSource(
   raw: string,
   env: LibraryEnvironment,
@@ -156,7 +165,7 @@ export async function fetchSource(
     await dispose();
     throw error;
   }
-  const name = decodeURIComponent(response.url.pathname.split("/").pop() || "") || response.url.host;
+  const name = decoded(response.url.pathname.split("/").pop() || "") || response.url.host;
   return {
     kind: "file",
     url: response.url.toString(),

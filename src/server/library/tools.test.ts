@@ -53,7 +53,7 @@ beforeAll(async () => {
         `<html><head><title>Hooks</title></head><body><article><h1>Hooks</h1><p>${"A good hook names a problem the viewer has. ".repeat(10)}</p></article></body></html>`,
       );
     }
-    if (req.path === "/clip.mp4") {
+    if (req.path?.endsWith(".mp4")) {
       res.writeHead(200, { "content-type": "video/mp4" });
       return void res.end(Buffer.from([0, 0, 0, 0x18, ...Buffer.from("ftypmp42"), 0, 0, 0, 0]));
     }
@@ -185,6 +185,18 @@ describe("saving links", () => {
     expect(file).toMatchObject({ kind: "file", title: "clip", mimeType: "video/mp4", bytes: 16 });
     if (file.kind === "file") await file.dispose();
     await expect(fetchSource(`${server.url}/zip`, env(true))).rejects.toThrow("application/zip");
+  });
+
+  it("keeps a direct file whose address holds a % that encodes no UTF-8 character", async () => {
+    for (const [name, title] of [
+      ["100%.mp4", "100%"],
+      ["caf%E9.mp4", "caf%E9"],
+      ["caf%C3%A9.mp4", "café"],
+    ]) {
+      const file = await fetchSource(`${server.url}/${name}`, env(true));
+      expect(file).toMatchObject({ kind: "file", title });
+      if (file.kind === "file") await file.dispose();
+    }
   });
 
   it("checks every redirect: one to a metadata address is refused", async () => {

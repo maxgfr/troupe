@@ -40,7 +40,7 @@ function reopen() {
 // them, and a deletion must not empty the studio under either.
 const DATA_LOCK = "troupe-local-data";
 
-function withDataLock<T>(run: () => Promise<T>): Promise<T> {
+export function withDataLock<T>(run: () => Promise<T>): Promise<T> {
   // The lock API resolves with what the callback resolves with.
   return navigator.locks ? (navigator.locks.request(DATA_LOCK, run) as unknown as Promise<T>) : run();
 }

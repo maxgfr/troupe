@@ -9,6 +9,7 @@ import {
   type MediaRenderer,
   type MediaShotInput,
 } from "~/server/shot-media-core";
+import { withDataLock } from "../data/local-data";
 import { saveMediaFile } from "../media";
 
 // Stands in for src/server/shot-media.ts in the browser edition: photos and
@@ -35,8 +36,10 @@ const keepInBrowser: KeepShotFile = async ({ assetId, storagePath, bytes, mime, 
   return { storage: "indexeddb", durationS: medium === "speech" ? await audioDurationS(blob) : null };
 };
 
+// Under the data lock from storing to recording, so another tab's clean-up
+// never sees the file stored and unrecorded.
 export function renderMediaShot(db: Db, input: MediaShotInput, renderers: MediaRenderer = mediaProviders) {
-  return renderMediaShotWith(db, input, keepInBrowser, renderers);
+  return renderMediaShotWith(db, input, keepInBrowser, renderers, withDataLock);
 }
 
 // Fails the typecheck when the real module's exports change shape.

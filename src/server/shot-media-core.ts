@@ -60,12 +60,15 @@ export async function sha256Hex(bytes: Uint8Array): Promise<string> {
 // running shot), then completed with the file, or failed with a readable
 // reason: neither a provider's refusal nor a full disk throws past here. One
 // cut short (the page closed, the server stopped) stays running until
-// failInterruptedMedia (shots.ts) finds it.
+// failInterruptedMedia (shots.ts) finds it. `storing` runs the step from
+// keeping the file to recording it, for an edition where something else could
+// take the file for a leftover in between.
 export async function renderMediaShotWith(
   db: Db,
   input: MediaShotInput,
   keep: KeepShotFile,
   renderers: MediaRenderer = mediaProviders,
+  storing: <T>(run: () => Promise<T>) => Promise<T> = (run) => run(),
 ) {
   const { model } = input;
   const [gen] = await db
@@ -169,42 +172,44 @@ export async function renderMediaShotWith(
   const size = model.medium === "image" ? imageSize(bytes) : null;
   const cost = reportedCost != null ? { costUsd: String(reportedCost), costSource: "provider" as const } : {};
   try {
-    const kept = await keep({ assetId, storagePath, bytes, mime: kind.mime, ext: kind.ext, medium: model.medium });
-    return await db.transaction(async (tx) => {
-      const [project] = await tx
-        .select({ workspaceId: projects.workspaceId })
-        .from(projects)
-        .where(eq(projects.id, input.projectId))
-        .limit(1);
-      await tx.insert(mediaAssets).values({
-        id: assetId,
-        workspaceId: project!.workspaceId,
-        kind: "render",
-        storagePath,
-        mimeType: kind.mime,
-        bytes: bytes.length,
-        checksum,
-        meta: {
-          storage: kept.storage,
-          ...(size ?? {}),
-          ...(kept.durationS ? { durationS: kept.durationS } : {}),
-        },
+    return await storing(async () => {
+      const kept = await keep({ assetId, storagePath, bytes, mime: kind.mime, ext: kind.ext, medium: model.medium });
+      return db.transaction(async (tx) => {
+        const [project] = await tx
+          .select({ workspaceId: projects.workspaceId })
+          .from(projects)
+          .where(eq(projects.id, input.projectId))
+          .limit(1);
+        await tx.insert(mediaAssets).values({
+          id: assetId,
+          workspaceId: project!.workspaceId,
+          kind: "render",
+          storagePath,
+          mimeType: kind.mime,
+          bytes: bytes.length,
+          checksum,
+          meta: {
+            storage: kept.storage,
+            ...(size ?? {}),
+            ...(kept.durationS ? { durationS: kept.durationS } : {}),
+          },
+        });
+        const [done] = await tx
+          .update(generations)
+          .set({
+            status: "completed",
+            outputAssetId: assetId,
+            completedAt: new Date(),
+            // Taken for interrupted meanwhile (failInterruptedMedia in shots.ts).
+            errorCode: null,
+            errorDetail: null,
+            ...cost,
+          })
+          .where(eq(generations.id, gen!.id))
+          .returning();
+        if (!done) throw new Error("The shot was deleted before its file was stored.");
+        return done;
       });
-      const [done] = await tx
-        .update(generations)
-        .set({
-          status: "completed",
-          outputAssetId: assetId,
-          completedAt: new Date(),
-          // Taken for interrupted meanwhile (failInterruptedMedia in shots.ts).
-          errorCode: null,
-          errorDetail: null,
-          ...cost,
-        })
-        .where(eq(generations.id, gen!.id))
-        .returning();
-      if (!done) throw new Error("The shot was deleted before its file was stored.");
-      return done;
     });
   } catch (error) {
     // Rendered, and billed, but there is no file: a failed shot, which can be

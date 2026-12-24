@@ -331,6 +331,21 @@ describe("landing page", () => {
     });
     expect(robots).toContain("Sitemap: https://example.org/troupe/sitemap.xml\n");
     expect(sitemap).toContain("<loc>https://example.org/troupe/</loc>");
+    expect(sitemap).toContain("<loc>https://example.org/troupe/fr/</loc>");
+  });
+
+  it("names the French page and the landing page as translations of each other", () => {
+    const landing = readFileSync(join(import.meta.dirname, "index.html"), "utf8");
+    const french = readFileSync(join(import.meta.dirname, "public/fr/index.html"), "utf8");
+    for (const [lang, path] of [
+      ["en", ""],
+      ["fr", "fr/"],
+      ["x-default", ""],
+    ]) {
+      expect(landing).toContain(`<link rel="alternate" hreflang="${lang}" href="%SITE_URL%${path}" />`);
+      expect(french).toContain(`<link rel="alternate" hreflang="${lang}" href="https://troupe.maxgfr.fr/${path}">`);
+    }
+    expect(french).toContain('<link rel="canonical" href="https://troupe.maxgfr.fr/fr/">');
   });
 
   it("lists the cast from the catalog, with the pictures the site serves", async () => {

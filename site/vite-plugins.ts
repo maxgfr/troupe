@@ -353,14 +353,16 @@ export function landingPage({
   ];
 }
 
-// What a search engine reads first. The landing page is the only page of
-// text: the studio's own pages are empty until the visitor makes something.
+// What a search engine reads first. The landing page and its French
+// counterpart (site/public/fr/) are the only pages of text: the studio's own
+// pages are empty until the visitor makes something.
 function searchFiles(siteUrl: string): Record<string, string> {
   return {
     "robots.txt": `User-agent: *\nAllow: /\n\nSitemap: ${siteUrl}sitemap.xml\n`,
     "sitemap.xml": `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>${escapeHtml(siteUrl)}</loc></url>
+  <url><loc>${escapeHtml(siteUrl)}fr/</loc></url>
 </urlset>
 `,
   };

@@ -4,8 +4,8 @@ import { generations, ingestRender, mediaAssets, type RenderIngestor } from "~/m
 import type { Db } from "~/server/db/types";
 import { sha256Hex } from "~/server/shot-media-core";
 import type { UnkeptRender } from "~/app/_components/edition";
-import { browserMedia, saveMediaFile } from "../media";
-import { knownJob, pruneJobs, type JobSettlement } from "./jobs";
+import { browserMedia, saveMediaFile, type MediaFile } from "../media";
+import { knownJob, pruneJobs, readAll, type JobSettlement } from "./jobs";
 import { setUnkept } from "./unkept";
 
 // The browser edition's counterpart of persistProviderRender
@@ -143,4 +143,20 @@ export async function keepSettledRenders(db: Db): Promise<void> {
     // A call that failed before trying says nothing about the files.
     if (settled) setUnkept(unkept);
   }
+}
+
+// The videos of recorded renders whose file is not stored yet (no room, or
+// about to be): still with their job, under the asset the studio recorded.
+// A backup takes them from here.
+export async function unstoredRenders(db: Db): Promise<MediaFile[]> {
+  const jobs = (await readAll()).filter((record) => record.video);
+  const settled = await settledBrowserJobs(
+    db,
+    jobs.map((record) => record.id),
+  );
+  return jobs.flatMap(({ id, video }) => {
+    const outcome = settled.get(id);
+    if (!video || outcome?.state !== "settled" || !outcome.file) return [];
+    return [{ id: outcome.file.assetId, storagePath: outcome.file.storagePath, blob: video }];
+  });
 }

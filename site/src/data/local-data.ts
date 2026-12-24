@@ -75,8 +75,14 @@ async function deleteAll(): Promise<void> {
 }
 
 async function exportBackup() {
-  const snapshot = await (await database()).snapshotDatabase();
-  return packBackup({ database: snapshot, media: await readMediaFiles() });
+  const { browserDatabase, snapshotDatabase } = await database();
+  const snapshot = await snapshotDatabase();
+  // Before the stored files: one stored meanwhile leaves its job for them.
+  const { unstoredRenders } = await import("../render/ingest");
+  const unstored = await unstoredRenders((await browserDatabase()).db);
+  const media = await readMediaFiles();
+  const stored = new Set(media.map((file) => file.id));
+  return packBackup({ database: snapshot, media: [...media, ...unstored.filter((file) => !stored.has(file.id))] });
 }
 
 // Until the database commits, nothing that was here changes: the backup's

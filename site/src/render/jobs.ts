@@ -53,7 +53,7 @@ async function run<T>(
 }
 
 export const readJob = (id: string) => run<JobRecord | undefined>("readonly", (store) => store.get(id));
-const readAll = async () => (await run<JobRecord[]>("readonly", (store) => store.getAll())) ?? [];
+export const readAll = async () => (await run<JobRecord[]>("readonly", (store) => store.getAll())) ?? [];
 export const saveJob = (record: JobRecord) => run("readwrite", (store) => store.put(record)).then(() => {});
 
 // The finished jobs the adapter last read (jobState), by id. The ingest runs

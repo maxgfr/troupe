@@ -109,6 +109,36 @@ describe("the assistant's loop", () => {
     expect(done.messages.at(-1)).toEqual({ role: "assistant", content: "Nina is ready." });
   });
 
+  it("asks again for a later paid call that reuses the confirmed one's id", async () => {
+    // Some models number their calls from the start in every answer, and this
+    // quote does not say what differs.
+    const same = { ...paid, quote: async () => ({ summary: "Make an actor.", estimatedCostUsd: 0.054 }) };
+    const reusing = [same] as unknown as AssistantTool<never, Ctx>[];
+    for (const approve of [true, false]) {
+      const ctx: Ctx = { log: [] };
+      const first = scripted([{ content: null, tool_calls: [call("call_0", "create_actor", { name: "Nina" })] }]);
+      const asked = await runAssistant({
+        system: "S",
+        messages: [user("Make Nina")],
+        tools: reusing,
+        ctx,
+        model: first.model,
+      });
+      const then = scripted([{ content: null, tool_calls: [call("call_0", "create_actor", { name: "Omar" })] }]);
+      const done = await runAssistant({
+        system: "S",
+        messages: asked.messages,
+        tools: reusing,
+        ctx,
+        model: then.model,
+        decision: { toolCallId: "call_0", approve, ...(approve ? { approved: asked.pending! } : {}) },
+      });
+      expect(ctx.log).toEqual(approve ? ["create Nina"] : []);
+      expect(done.pending).toMatchObject({ toolCallId: "call_0", summary: "Make an actor." });
+      expect(done.pending!.changed).toBeUndefined();
+    }
+  });
+
   it("drops a cancelled paid tool and tells the model", async () => {
     const ctx: Ctx = { log: [] };
     const first = scripted([{ content: null, tool_calls: [call("c3", "create_actor", { name: "Nina" })] }]);

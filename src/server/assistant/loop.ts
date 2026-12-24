@@ -153,6 +153,7 @@ export async function runAssistant<C>(input: RunInput<C>): Promise<RunResult> {
   const messages = [...input.messages];
   const byName = new Map(input.tools.map((t) => [t.name, t]));
   const maxSteps = input.maxSteps ?? 8;
+  let decision = input.decision;
   for (let step = 0; ; step++) {
     const waiting = unanswered(messages);
     for (const call of waiting) {
@@ -181,7 +182,9 @@ export async function runAssistant<C>(input: RunInput<C>): Promise<RunResult> {
       }
       let plan: unknown;
       if (tool.quote) {
-        const decided = input.decision?.toolCallId === call.id ? input.decision : undefined;
+        const decided = decision?.toolCallId === call.id ? decision : undefined;
+        // Given for one call: a model may give a later one the same id.
+        if (decided) decision = undefined;
         if (decided && !decided.approve) {
           answer(failure("The user cancelled this. Do not run it again unless they ask for it."));
           continue;
